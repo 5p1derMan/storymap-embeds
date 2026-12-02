@@ -3,109 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Machuca vs. UN in Uganda</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lora:ital@0;1&display=swap">
+<title>Evidence board</title>
 <style>
-:root{--bg:#20232a;--panel:#2b2f38;--text:#e8e6e1;--red:#d04a3a;--blue:#5b9bd5;--muted:#9aa0aa}
+:root{--bg:#faf2e6;--accent:#d13e37;--ink:#574237;--head:#131940;--board:#f1e4cc}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--text);font-family:Lora,Georgia,serif;padding:16px;max-width:980px;margin:0 auto}
-h1{font:700 clamp(1.4rem,4.5vw,2.2rem)/1.05 Oswald,Arial Narrow,sans-serif;letter-spacing:.01em}
-.lede{color:var(--muted);font-style:italic;margin:6px 0 14px;font-size:.95rem}
-.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#111;user-select:none;touch-action:pan-y}
-.layer{position:absolute;inset:0}
-.layer img{width:100%;height:100%;object-fit:cover;display:block}
-#un{clip-path:inset(0 0 0 50%)}
-.tag{position:absolute;top:12px;padding:6px 12px;font:700 .85rem Oswald,Arial Narrow,sans-serif;border-radius:3px;color:#fff;z-index:3}
-.tag.l{left:12px;background:var(--red)}
-.tag.r{right:12px;background:var(--blue)}
-.miss{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#333;color:var(--muted);font-size:.85rem}
-.handle{position:absolute;top:0;bottom:0;left:50%;width:3px;background:#fff;z-index:4;pointer-events:none;transform:translateX(-1.5px)}
-.handle span{position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#fff;color:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;z-index:5;margin:0}
-input[type=range]:focus-visible~.handle span{outline:3px solid var(--blue);outline-offset:3px}
-.pick{display:flex;gap:8px;margin:12px 0;align-items:center;flex-wrap:wrap;font:500 .9rem Oswald,Arial Narrow,sans-serif}
-.pick button{font:inherit;background:none;color:var(--text);border:1.5px solid var(--blue);padding:6px 14px;border-radius:4px;cursor:pointer}
-.pick button[aria-pressed=true]{background:var(--blue);color:var(--bg)}
-.pick button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.caps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cap{background:var(--panel);padding:14px 16px;border-radius:6px;font-size:.92rem;line-height:1.5}
-.cap h2{font:700 1.05rem Oswald,Arial Narrow,sans-serif;margin-bottom:4px}
-.cap.l{border-top:4px solid var(--red)}
-.cap.r{border-top:4px solid var(--blue)}
-.link{margin-top:12px;padding:14px 16px;background:var(--panel);border-left:4px solid #fff;border-radius:0 6px 6px 0;font-size:.95rem;line-height:1.5}
-.link b{font-family:Oswald,Arial Narrow,sans-serif}
-@media(max-width:620px){.caps{grid-template-columns:1fr}}
+html,body{height:100%;background:var(--bg);font-family:Elante,Georgia,"Times New Roman",serif}
+.board{position:relative;width:100%;height:100%;min-height:300px;overflow:hidden;background:radial-gradient(circle at 20% 15%,rgba(255,255,255,.45),transparent 55%),repeating-linear-gradient(45deg,rgba(87,66,55,.035) 0 2px,transparent 2px 6px),var(--board);box-shadow:inset 0 0 0 2px var(--ink);touch-action:none}
+.photo{position:absolute;background:var(--bg);padding:10px 10px 26px;box-shadow:0 8px 18px rgba(60,40,25,.4);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.photo.drag{cursor:grabbing;box-shadow:0 16px 28px rgba(60,40,25,.45)}
+.photo .im{position:relative;width:100%;aspect-ratio:4/3;background:#cdbfa6;overflow:hidden}
+.photo.wide .im{aspect-ratio:16/9}
+.photo img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;filter:sepia(.18) contrast(1.03)}
+.miss{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:.75rem;color:var(--ink)}
+.photo:focus-visible{outline:3px solid var(--head);outline-offset:3px}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;overflow:visible}
+.str{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linecap:round}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.6s ease-out}
+.draw.on{stroke-dashoffset:0}
+@media (prefers-reduced-motion:reduce){.draw{transition:none}}
 </style>
 </head>
 <body>
-<h1>Two stories, one pattern</h1>
-<p class="lede">Drag the line to compare.</p>
-
-<div class="stage" id="stage">
-  <div class="layer" id="mach"><img id="imgM" alt="Scene from the film Machuca" referrerpolicy="no-referrer"><div class="miss">Machuca image could not load.</div></div>
-  <div class="layer" id="un"><img id="imgU" alt="UN presence in Entebbe, Uganda" referrerpolicy="no-referrer"><div class="miss">UN image could not load.</div></div>
-  <span class="tag l" id="tagL"></span><span class="tag r" id="tagR"></span>
-  <input type="range" id="slider" min="0" max="100" value="50" aria-label="Comparison divider position">
-  <div class="handle" id="handle"><span>&harr;</span></div>
+<div class="board" id="board">
+  <svg id="svg" aria-hidden="true"><g id="g" style="filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))"></g></svg>
 </div>
-
-<div class="pick" role="group" aria-label="Choose UN photo">
-  <span>UN photo:</span>
-  <button id="b0" aria-pressed="true"></button>
-  <button id="b1" aria-pressed="false"></button>
-</div>
-
-<div class="caps">
-  <div class="cap l"><h2 id="hL"></h2><p id="pL"></p></div>
-  <div class="cap r"><h2 id="hR"></h2><p id="pR"></p></div>
-</div>
-<div class="link"><b id="lh"></b><br><span id="lp"></span></div>
-
 <script>
-/* EDIT EVERYTHING IN THIS BLOCK to match your argument and sources */
-var CFG={
-  machuca:{
-    img:"https://pragda.com/wp-content/uploads/2021/03/Machuca-5-1200-600.jpg",
-    tag:"Machuca (film)",
-    title:"Machuca",
-    text:"Describe the scene and the outside influence it shows."
-  },
-  un:[
-    {img:"https://upload.wikimedia.org/wikipedia/commons/d/d4/United_Nations_Vehicle_-_Outside_Imperial_Beach_Hotel_-_Entebbe_-_Uganda.jpg",
-     label:"UN vehicle, Entebbe",
-     text:"Describe what this photo shows. Photo: Wikimedia Commons."},
-    {img:"https://chimpreports.com/wp-content/uploads/2026/10/UN-Entebbe.jpg",
-     label:"UN in Entebbe",
-     text:"Describe what this photo shows. Photo: Chimp Reports."}
-  ],
-  unTag:"UN in Uganda",
-  unTitle:"UN presence in Uganda",
-  linkHead:"The parallel",
-  linkText:"State your comparison in one or two sentences, and back it with a source."
-};
+/* Order: Machuca first, then the two UN photos */
+var P=[
+ {alt:"Still from the film Machuca",src:"https://pragda.com/wp-content/uploads/2021/03/Machuca-5-1200-600.jpg",x:29,y:7,w:42,rot:-2,wide:true},
+ {alt:"UN vehicle outside a hotel in Entebbe, Uganda",src:"https://upload.wikimedia.org/wikipedia/commons/d/d4/United_Nations_Vehicle_-_Outside_Imperial_Beach_Hotel_-_Entebbe_-_Uganda.jpg",x:6,y:50,w:30,rot:2.5},
+ {alt:"UN presence in Entebbe, Uganda",src:"https://chimpreports.com/wp-content/uploads/2026/10/UN-Entebbe.jpg",x:64,y:48,w:30,rot:-1.5}
+];
+var LINKS=[[0,1],[0,2],[1,2]];
+var board=document.getElementById("board"),g=document.getElementById("g"),z=1;
+var els=[],paths=[],pins=[],NS="http://www.w3.org/2000/svg";
 
-var $=function(i){return document.getElementById(i)};
-var imgM=$("imgM"),imgU=$("imgU");
-imgM.src=CFG.machuca.img;
-$("tagL").textContent=CFG.machuca.tag;$("tagR").textContent=CFG.unTag;
-$("hL").textContent=CFG.machuca.title;$("pL").textContent=CFG.machuca.text;
-$("hR").textContent=CFG.unTitle;
-$("lh").textContent=CFG.linkHead;$("lp").textContent=CFG.linkText;
-[imgM,imgU].forEach(function(im){im.addEventListener("error",function(){im.style.display="none";im.parentNode.querySelector(".miss").style.display="flex"})});
+P.forEach(function(p,i){
+  var d=document.createElement("div");
+  d.className="photo"+(p.wide?" wide":"");
+  d.tabIndex=0;d.setAttribute("role","img");d.setAttribute("aria-label",p.alt+". Draggable; arrow keys move it.");
+  d.style.width=p.w+"%";d.style.left=p.x+"%";d.style.top=p.y+"%";d.style.transform="rotate("+p.rot+"deg)";d.style.zIndex=i+1;
+  d.innerHTML='<div class="im"><img alt="" src="'+p.src+'" referrerpolicy="no-referrer"><div class="miss">Image could not load.</div></div>';
+  var im=d.querySelector("img");
+  im.addEventListener("error",function(){im.style.display="none";d.querySelector(".miss").style.display="flex"});
+  im.addEventListener("load",draw);
+  board.appendChild(d);els.push(d);
 
-function pickUN(i){
-  var u=CFG.un[i];
-  imgU.style.display="";imgU.parentNode.querySelector(".miss").style.display="none";
-  imgU.src=u.img;$("pR").textContent=u.text;
-  $("b0").setAttribute("aria-pressed",i===0);$("b1").setAttribute("aria-pressed",i===1);
+  var drag=null;
+  d.addEventListener("pointerdown",function(e){
+    d.setPointerCapture(e.pointerId);d.classList.add("drag");d.style.zIndex=++z;
+    drag={sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y};
+  });
+  d.addEventListener("pointermove",function(e){
+    if(!drag)return;
+    var r=board.getBoundingClientRect();
+    move(i,drag.ox+(e.clientX-drag.sx)/r.width*100,drag.oy+(e.clientY-drag.sy)/r.height*100);
+  });
+  var end=function(){drag=null;d.classList.remove("drag")};
+  d.addEventListener("pointerup",end);d.addEventListener("pointercancel",end);
+  d.addEventListener("keydown",function(e){
+    var s=2,k=e.key;
+    if(k==="ArrowLeft")move(i,p.x-s,p.y);else if(k==="ArrowRight")move(i,p.x+s,p.y);
+    else if(k==="ArrowUp")move(i,p.x,p.y-s);else if(k==="ArrowDown")move(i,p.x,p.y+s);else return;
+    e.preventDefault();
+  });
+});
+
+function move(i,x,y){
+  var p=P[i],el=els[i],r=board.getBoundingClientRect();
+  var hp=el.offsetHeight/r.height*100;
+  p.x=Math.max(0,Math.min(100-p.w,x));
+  p.y=Math.max(0,Math.min(100-hp,y));
+  el.style.left=p.x+"%";el.style.top=p.y+"%";
+  draw(true);
 }
-$("b0").textContent=CFG.un[0].label;$("b1").textContent=CFG.un[1].label;
-$("b0").onclick=function(){pickUN(0)};$("b1").onclick=function(){pickUN(1)};
-pickUN(0);
+function pin(i){var e=els[i];return{x:e.offsetLeft+e.offsetWidth/2,y:e.offsetTop+13}}
 
-var s=$("slider");
-function setPos(){var v=s.value;$("un").style.clipPath="inset(0 0 0 "+v+"%)";$("handle").style.left=v+"%"}
-s.addEventListener("input",setPos);setPos();
+LINKS.forEach(function(){
+  var s=document.createElementNS(NS,"path");s.setAttribute("class","str draw");s.setAttribute("pathLength","1");
+  g.appendChild(s);paths.push(s);
+});
+P.forEach(function(){
+  var c=document.createElementNS(NS,"g");
+  c.innerHTML='<circle r="8" fill="#a82a24"/><circle r="6" fill="#d13e37"/><circle r="2.2" cx="-2" cy="-2" fill="#f4a9a3"/>';
+  g.appendChild(c);pins.push(c);
+});
+function draw(){
+  LINKS.forEach(function(l,k){
+    var a=pin(l[0]),b=pin(l[1]);
+    var dist=Math.hypot(b.x-a.x,b.y-a.y),sag=Math.min(70,dist*0.2);
+    paths[k].setAttribute("d","M"+a.x+" "+a.y+" Q"+(a.x+b.x)/2+" "+((a.y+b.y)/2+sag)+" "+b.x+" "+b.y);
+  });
+  pins.forEach(function(c,i){var q=pin(i);c.setAttribute("transform","translate("+q.x+","+q.y+")")});
+}
+window.addEventListener("resize",draw);
+draw();
+requestAnimationFrame(function(){requestAnimationFrame(function(){
+  paths.forEach(function(s,k){s.style.transitionDelay=(0.5+k*0.45)+"s";s.classList.add("on")});
+})});
 </script>
 </body>
 </html>
