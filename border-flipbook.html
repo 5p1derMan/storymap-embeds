@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Border Flipbook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Source+Serif+4:ital,wght@0,400;1,400&display=swap">
+<style>
+:root{--slate:#1c2730;--concrete:#d8dcdc;--sky:#8fb3c7;--rust:#b5532f;--ink:#15202a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--slate);color:var(--concrete);font-family:"Source Serif 4",Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;overflow:hidden}
+.book{position:relative;width:min(92vw,calc((100vh - 90px) * 0.8),520px);aspect-ratio:4/5;perspective:1800px}
+.page{position:absolute;inset:0;transform-origin:left center;transition:transform .9s cubic-bezier(.5,.05,.2,1);transform-style:preserve-3d;cursor:pointer}
+.page.flipped{transform:rotateY(-180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--concrete);color:var(--ink);overflow:hidden;border-radius:2px 8px 8px 2px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.back{transform:rotateY(180deg);background:#c3c9ca;border-radius:8px 2px 2px 8px}
+.back::after{content:"";position:absolute;inset:0;background:linear-gradient(to left,rgba(0,0,0,.12),transparent 40%)}
+.photo{height:76%;background:#9aa6ab center/cover no-repeat;position:relative}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo .miss{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:.8rem;background:#9aa6ab}
+.cap{padding:14px 20px 0}
+.cap h2{font:700 1.35rem/1.1 "Archivo Narrow",Arial Narrow,sans-serif;color:var(--slate)}
+.cap p{font-size:.92rem;line-height:1.45;margin-top:6px;max-width:44ch}
+.cover{background:var(--slate);color:var(--concrete);display:flex;flex-direction:column;justify-content:flex-end;padding:34px;border-left:10px solid var(--rust)}
+.cover h1{font:700 clamp(2rem,9vw,3.2rem)/.95 "Archivo Narrow",Arial Narrow,sans-serif}
+.cover p{margin-top:14px;color:var(--sky);font-style:italic}
+.cover .bars{position:absolute;top:0;right:34px;display:flex;gap:9px}
+.cover .bars i{display:block;width:6px;height:46%;min-height:150px;background:var(--rust)}
+.end{display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:var(--slate);color:var(--sky);font-style:italic}
+.ui{display:flex;align-items:center;gap:16px;font:600 .9rem "Archivo Narrow",Arial Narrow,sans-serif}
+button{font:inherit;background:none;color:var(--concrete);border:1.5px solid var(--sky);padding:7px 16px;border-radius:4px;cursor:pointer}
+button:hover{background:var(--sky);color:var(--slate)}
+button:disabled{opacity:.35;cursor:default;background:none;color:var(--concrete)}
+button:focus-visible,.page:focus-visible{outline:3px solid var(--rust);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.page{transition:none}}
+</style>
+</head>
+<body>
+<div class="book" id="book" aria-label="Flipbook"></div>
+<div class="ui"><button id="prev">Previous</button><span id="count"></span><button id="next">Next</button></div>
+
+<script>
+/* EDIT THE TITLES AND CAPTIONS BELOW to match your project */
+var PAGES=[
+ {type:"cover",title:"The Line",sub:"A look at the U.S.–Mexico border barrier"},
+ {type:"photo",title:"Photo 1 title",text:"Write your caption here.",
+  src:"https://andersonsinuganda.wordpress.com/wp-content/uploads/2015/10/cropped-imgp6795.jpg"},
+ {type:"photo",title:"Photo 2 title",text:"Write your caption here.",
+  src:"https://www.fenceauthority.com/wp-content/uploads/2018/06/41241846972_e3534c240d_o-1024x686.jpg"},
+ {type:"photo",title:"Border wall at Tijuana and San Diego",text:"Write your caption here. Photo: Wikimedia Commons.",
+  src:"https://upload.wikimedia.org/wikipedia/commons/a/ab/Border_Wall_at_Tijuana_and_San_Diego_Border.jpg"},
+ {type:"end",text:"End of the story."}
+];
+
+var book=document.getElementById("book"),pages=[],cur=0;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+PAGES.forEach(function(p,i){
+  var el=document.createElement("div");
+  el.className="page";el.style.zIndex=PAGES.length-i;el.tabIndex=0;
+  var front="";
+  if(p.type==="cover"){
+    front='<div class="face cover"><div class="bars"><i></i><i></i><i></i><i></i></div><h1>'+esc(p.title)+'</h1><p>'+esc(p.sub)+'</p></div>';
+  }else if(p.type==="photo"){
+    front='<div class="face"><div class="photo"><img src="'+esc(p.src)+'" alt="'+esc(p.title)+'" referrerpolicy="no-referrer" loading="eager"><div class="miss">Image could not load. Check that the link still works.</div></div><div class="cap"><h2>'+esc(p.title)+'</h2><p>'+esc(p.text)+'</p></div></div>';
+  }else{
+    front='<div class="face end"><p>'+esc(p.text)+'</p></div>';
+  }
+  el.innerHTML=front+'<div class="face back"></div>';
+  var img=el.querySelector("img");
+  if(img)img.addEventListener("error",function(){img.style.display="none";el.querySelector(".miss").style.display="flex"});
+  el.addEventListener("click",function(e){
+    var r=el.getBoundingClientRect();
+    if(e.clientX-r.left<r.width*0.3)go(-1);else go(1);
+  });
+  book.appendChild(el);pages.push(el);
+});
+
+function render(){
+  pages.forEach(function(el,i){
+    el.classList.toggle("flipped",i<cur);
+    el.style.zIndex=i<cur?i:PAGES.length-i;
+  });
+  document.getElementById("count").textContent=(cur+1)+" / "+PAGES.length;
+  document.getElementById("prev").disabled=cur===0;
+  document.getElementById("next").disabled=cur===PAGES.length-1;
+}
+function go(d){var n=cur+d;if(n<0||n>PAGES.length-1)return;cur=n;render()}
+document.getElementById("prev").onclick=function(){go(-1)};
+document.getElementById("next").onclick=function(){go(1)};
+document.addEventListener("keydown",function(e){if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});
+var sx=null;
+book.addEventListener("touchstart",function(e){sx=e.touches[0].clientX},{passive:true});
+book.addEventListener("touchend",function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>40){e.preventDefault();go(dx<0?1:-1)}sx=null});
+render();
+</script>
+</body>
+</html>
