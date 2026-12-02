@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evidence Board</title>
+  <style>
+    :root {
+      /* ArcGIS StoryMaps — Mesa Theme Palette */
+      --mesa-bg: #FAF2E6;
+      --mesa-board: #F4E9D8;
+      --mesa-navy: #131940;
+      --mesa-brown: #574237;
+      --mesa-border: rgba(87, 66, 55, 0.34);
+      --yarn-red: #B8292F;
+      --yarn-dark: #871B20;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--mesa-bg);
+      font-family: Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .frame {
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      background: var(--mesa-bg);
+    }
+
+    .board {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border: 1px solid var(--mesa-border);
+      background-color: var(--mesa-board);
+      background-image:
+        radial-gradient(rgba(87, 66, 55, 0.055) 1px, transparent 0),
+        radial-gradient(rgba(19, 25, 64, 0.03) 1px, transparent 0);
+      background-size: 22px 22px, 37px 37px;
+      background-position: 0 0, 11px 13px;
+      box-shadow: inset 0 0 36px rgba(87, 66, 55, 0.08);
+    }
+
+    /* Red String SVG Overlay */
+    .strings-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .yarn-shadow {
+      fill: none;
+      stroke: rgba(19, 25, 64, 0.16);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+    }
+
+    .yarn-main {
+      fill: none;
+      stroke: var(--yarn-red);
+      stroke-width: 2.6;
+      stroke-linecap: round;
+    }
+
+    .yarn-core {
+      fill: none;
+      stroke: var(--yarn-dark);
+      stroke-width: 1;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+      opacity: 0.65;
+    }
+
+    /* Pinned Photo Cards (Mesa Square Corners & Archival Border) */
+    .card {
+      position: absolute;
+      padding: 8px;
+      background: var(--mesa-bg);
+      border: 1px solid rgba(87, 66, 55, 0.3);
+      box-shadow:
+        0 6px 16px rgba(19, 25, 64, 0.14),
+        0 1px 3px rgba(87, 66, 55, 0.18);
+      cursor: grab;
+      touch-action: none;
+      transition: box-shadow 0.18s ease, transform 0.18s ease;
+      transform-origin: 50% 14px;
+    }
+
+    .card:hover {
+      box-shadow:
+        0 10px 22px rgba(19, 25, 64, 0.19),
+        0 2px 5px rgba(87, 66, 55, 0.22);
+    }
+
+    .card.is-dragging {
+      cursor: grabbing;
+      box-shadow:
+        0 16px 32px rgba(19, 25, 64, 0.24),
+        0 4px 8px rgba(87, 66, 55, 0.25);
+      transition: none;
+    }
+
+    .card:focus-visible {
+      outline: 2px solid var(--mesa-navy);
+      outline-offset: 3px;
+    }
+
+    .card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      pointer-events: none;
+      background: #E8DCC8;
+    }
+
+    .card-fallback {
+      display: none;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      align-items: center;
+      justify-content: center;
+      background: #E8DCC8;
+      color: var(--mesa-brown);
+      font-size: 12px;
+      text-align: center;
+      padding: 10px;
+    }
+
+    .card.is-broken img {
+      display: none;
+    }
+
+    .card.is-broken .card-fallback {
+      display: flex;
+    }
+
+    /* Mesa Deep Navy Pushpin */
+    .pin {
+      position: absolute;
+      top: 9px;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #34417A, var(--mesa-navy) 70%);
+      border: 1.5px solid var(--mesa-bg);
+      box-shadow: 0 2px 4px rgba(19, 25, 64, 0.45);
+      z-index: 5;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="board" id="board">
+      <!-- Photo 0: Machuca (Top Center) -->
+      <div class="card" id="card-0" tabindex="0" aria-label="Pinned photo 1">
+        <div class="pin"></div>
+        <img id="img-0" alt="" draggable="false" />
+        <div class="card-fallback">Machuca photo URL missing or blocked</div>
+      </div>
+
+      <!-- Photo 1: UN Uganda #1 (Bottom Left) -->
+      <div class="card" id="card-1" tabindex="0" aria-label="Pinned photo 2">
+        <div class="pin"></div>
+        <img id="img-1" alt="" draggable="false" />
+        <div class="card-fallback">UN photo 1 URL missing or blocked</div>
+      </div>
+
+      <!-- Photo 2: UN Uganda #2 (Bottom Right) -->
+      <div class="card" id="card-2" tabindex="0" aria-label="Pinned photo 3">
+        <div class="pin"></div>
+        <img id="img-2" alt="" draggable="false" />
+        <div class="card-fallback">UN photo 2 URL missing or blocked</div>
+      </div>
+
+      <!-- Red String Layer -->
+      <svg class="strings-layer" id="strings-svg" aria-hidden="true">
+        <g id="edge-0"></g>
+        <g id="edge-1"></g>
+        <g id="edge-2"></g>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // PASTE YOUR 3 IMAGE URLS (OR GITHUB REPO FILENAMES) HERE:
+    // =========================================================
+    const PHOTOS = [
+      "PASTE_MACHUCA_PHOTO_URL_HERE",      // Top center
+      "PASTE_UN_UGANDA_PHOTO_1_URL_HERE", // Bottom left
+      "PASTE_UN_UGANDA_PHOTO_2_URL_HERE"  // Bottom right
+    ];
+
+    const board = document.getElementById("board");
+    const cards = [
+      document.getElementById("card-0"),
+      document.getElementById("card-1"),
+      document.getElementById("card-2")
+    ];
+    const imgs = [
+      document.getElementById("img-0"),
+      document.getElementById("img-1"),
+      document.getElementById("img-2")
+    ];
+
+    PHOTOS.forEach((src, idx) => {
+      if (!src || src.startsWith("PASTE_")) {
+        cards[idx].classList.add("is-broken");
+        return;
+      }
+      imgs[idx].onerror = () => cards[idx].classList.add("is-broken");
+      imgs[idx].src = src;
+    });
+
+    // Normalized center positions (0..1) and subtle organic tilts
+    const state = [
+      { nx: 0.50, ny: 0.27, tilt: -2.2, scale: 1.06, z: 5 }, // Machuca (top)
+      { nx: 0.28, ny: 0.72, tilt:  2.4, scale: 0.96, z: 3 }, // UN #1 (bottom left)
+      { nx: 0.72, ny: 0.72, tilt: -1.8, scale: 0.96, z: 4 }  // UN #2 (bottom right)
+    ];
+
+    const PAIRS = [
+      [0, 1],
+      [0, 2],
+      [1, 2]
+    ];
+
+    const edgeEls = PAIRS.map((_, idx) => {
+      const group = document.getElementById(`edge-${idx}`);
+      const shadow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const main = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const core = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      shadow.setAttribute("class", "yarn-shadow");
+      main.setAttribute("class", "yarn-main");
+      core.setAttribute("class", "yarn-core");
+      group.append(shadow, main, core);
+      return { shadow, main, core };
+    });
+
+    let topZ = 6;
+    let introComplete = false;
+
+    function getCardWidth(idx) {
+      const bw = board.clientWidth;
+      const bh = board.clientHeight;
+      const base = Math.min(bw * 0.30, bh * 0.42, 300);
+      return Math.max(135, base * state[idx].scale);
+    }
+
+    function layoutCards() {
+      const bw = board.clientWidth;
+      const bh = board.clientHeight;
+
+      cards.forEach((card, idx) => {
+        const w = getCardWidth(idx);
+        card.style.width = `${w}px`;
+        const h = card.offsetHeight || w * 0.78;
+
+        const pad = 12;
+        const maxLeft = Math.max(pad, bw - w - pad);
+        const maxTop = Math.max(pad, bh - h - pad);
+
+        const left = Math.max(pad, Math.min(maxLeft, state[idx].nx * bw - w / 2));
+        const top = Math.max(pad, Math.min(maxTop, state[idx].ny * bh - h / 2));
+
+        card.style.left = `${left}px`;
+        card.style.top = `${top}px`;
+        card.style.zIndex = state[idx].z;
+        card.style.transform = `rotate(${state[idx].tilt}deg)`;
+      });
+
+      updateStrings();
+    }
+
+    function getPinCenter(idx) {
+      const card = cards[idx];
+      const left = parseFloat(card.style.left) || 0;
+      const top = parseFloat(card.style.top) || 0;
+      const w = card.offsetWidth;
+      return {
+        x: left + w / 2,
+        y: top + 16
+      };
+    }
+
+    function updateStrings() {
+      PAIRS.forEach(([a, b], idx) => {
+        const p1 = getPinCenter(a);
+        const p2 = getPinCenter(b);
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const sag = Math.min(44, Math.max(12, dist * 0.11));
+
+        const cx = (p1.x + p2.x) / 2;
+        const cy = (p1.y + p2.y) / 2 + sag;
+
+        const d = `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+        const shadowD = `M ${p1.x.toFixed(1)} ${(p1.y + 3).toFixed(1)} Q ${cx.toFixed(1)} ${(cy + 4).toFixed(1)} ${p2.x.toFixed(1)} ${(p2.y + 3).toFixed(1)}`;
+
+        edgeEls[idx].shadow.setAttribute("d", shadowD);
+        edgeEls[idx].main.setAttribute("d", d);
+        edgeEls[idx].core.setAttribute("d", d);
+      });
+    }
+
+    // Opening draw-in animation for the three red strings
+    function animateIntroStrings() {
+      edgeEls.forEach(({ shadow, main, core }, idx) => {
+        const len = main.getTotalLength();
+        [shadow, main, core].forEach((el) => {
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+        });
+
+        setTimeout(() => {
+          if (introComplete) return;
+          [shadow, main, core].forEach((el) => {
+            el.style.transition = "stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1)";
+            el.style.strokeDashoffset = "0";
+          });
+        }, 180 + idx * 340);
+      });
+
+      setTimeout(() => {
+        finishIntro();
+      }, 180 + 3 * 340 + 700);
+    }
+
+    function finishIntro() {
+      if (introComplete) return;
+      introComplete = true;
+      edgeEls.forEach(({ shadow, main, core }) => {
+        shadow.style.transition = "none";
+        main.style.transition = "none";
+        core.style.transition = "none";
+        shadow.style.strokeDasharray = "";
+        shadow.style.strokeDashoffset = "";
+        main.style.strokeDasharray = "";
+        main.style.strokeDashoffset = "";
+        core.style.strokeDasharray = "";
+        core.style.strokeDashoffset = "";
+      });
+    }
+
+    // Dragging (Mouse & Touch)
+    cards.forEach((card, idx) => {
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let origLeft = 0;
+      let origTop = 0;
+
+      card.addEventListener("pointerdown", (e) => {
+        finishIntro();
+        dragging = true;
+        state[idx].z = ++topZ;
+        card.style.zIndex = state[idx].z;
+        card.classList.add("is-dragging");
+        card.style.transform = `rotate(${state[idx].tilt * 0.4}deg) scale(1.02)`;
+
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = parseFloat(card.style.left) || 0;
+        origTop = parseFloat(card.style.top) || 0;
+        card.setPointerCapture(e.pointerId);
+      });
+
+      card.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const bw = board.clientWidth;
+        const bh = board.clientHeight;
+        const w = card.offsetWidth;
+        const h = card.offsetHeight;
+        const pad = 10;
+
+        const nextLeft = Math.max(pad, Math.min(bw - w - pad, origLeft + (e.clientX - startX)));
+        const nextTop = Math.max(pad, Math.min(bh - h - pad, origTop + (e.clientY - startY)));
+
+        card.style.left = `${nextLeft}px`;
+        card.style.top = `${nextTop}px`;
+        state[idx].nx = (nextLeft + w / 2) / bw;
+        state[idx].ny = (nextTop + h / 2) / bh;
+
+        updateStrings();
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        card.classList.remove("is-dragging");
+        card.style.transform = `rotate(${state[idx].tilt}deg)`;
+        if (card.hasPointerCapture(e.pointerId)) {
+          card.releasePointerCapture(e.pointerId);
+        }
+      }
+
+      card.addEventListener("pointerup", endDrag);
+      card.addEventListener("pointercancel", endDrag);
+
+      // Keyboard arrow movement
+      card.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 28 : 12;
+        let dx = 0;
+        let dy = 0;
+        if (e.key === "ArrowLeft") dx = -step;
+        else if (e.key === "ArrowRight") dx = step;
+        else if (e.key === "ArrowUp") dy = -step;
+        else if (e.key === "ArrowDown") dy = step;
+        else return;
+
+        e.preventDefault();
+        finishIntro();
+        const bw = board.clientWidth;
+        const bh = board.clientHeight;
+        const w = card.offsetWidth;
+        const h = card.offsetHeight;
+        const pad = 10;
+
+        const nextLeft = Math.max(pad, Math.min(bw - w - pad, (parseFloat(card.style.left) || 0) + dx));
+        const nextTop = Math.max(pad, Math.min(bh - h - pad, (parseFloat(card.style.top) || 0) + dy));
+
+        card.style.left = `${nextLeft}px`;
+        card.style.top = `${nextTop}px`;
+        state[idx].nx = (nextLeft + w / 2) / bw;
+        state[idx].ny = (nextTop + h / 2) / bh;
+        updateStrings();
+      });
+    });
+
+    window.addEventListener("resize", layoutCards);
+    layoutCards();
+    animateIntroStrings();
+  </script>
+</body>
+</html>
