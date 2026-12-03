@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Doble Mirada — Machuca y ONU</title>
+  <style>
+    :root {
+      --mesa-bg: #FAF2E6;
+      --mesa-surface: #EFE4D2;
+      --mesa-navy: #131940;
+      --mesa-brown: #574237;
+      --mesa-red: #D13E37;
+      --mesa-ochre: #AD7300;
+      --mesa-border: rgba(87, 66, 55, 0.36);
+      --mesa-track: rgba(87, 66, 55, 0.24);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--mesa-bg);
+      color: var(--mesa-brown);
+      font-family: Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 10px 12px 8px;
+      background: var(--mesa-bg);
+    }
+
+    .board {
+      flex: 1;
+      width: 100%;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .board.is-stacked {
+      flex-direction: column;
+    }
+
+    .pane {
+      position: relative;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 1px solid var(--mesa-border);
+      background: var(--mesa-surface);
+      box-shadow: 0 4px 14px rgba(19, 25, 64, 0.08);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* ============================================================
+       1. WARM CHILDHOOD NOSTALGIA (Soft, Golden, Sun-Drenched)
+       ============================================================ */
+    .layer-warm {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .layer-warm img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: sepia(0.64) saturate(1.65) brightness(1.08) contrast(0.82) hue-rotate(-10deg);
+    }
+
+    .layer-warm::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        circle at 50% 42%,
+        rgba(255, 204, 102, 0.24) 0%,
+        rgba(219, 132, 38, 0.38) 100%
+      );
+      mix-blend-mode: soft-light;
+    }
+
+    /* ============================================================
+       2. COLD CRITICAL REALITY (Sharp, High-Contrast Steel-Blue)
+       ============================================================ */
+    .layer-cold {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      will-change: clip-path;
+    }
+
+    .layer-cold img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: grayscale(0.82) contrast(1.56) brightness(0.91) saturate(0.75);
+    }
+
+    .layer-cold::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(16, 42, 84, 0.24) 0%,
+        rgba(10, 24, 52, 0.34) 100%
+      );
+      mix-blend-mode: multiply;
+    }
+
+    .layer-cold-sweep {
+      z-index: 2;
+      clip-path: inset(0 100% 0 0);
+    }
+
+    .layer-cold-lens {
+      z-index: 3;
+      clip-path: circle(76px at 50% 50%);
+    }
+
+    /* Vertical sweep divider when using the bottom slider */
+    .sweep-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0%;
+      width: 2px;
+      background: var(--mesa-navy);
+      box-shadow: 0 0 0 1px rgba(250, 242, 230, 0.75);
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* Optical Critical Reticle */
+    .lens-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 152px;
+      height: 152px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 2px solid var(--mesa-bg);
+      box-shadow:
+        0 0 0 1.5px var(--mesa-red),
+        0 10px 26px rgba(19, 25, 64, 0.42);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .lens-ring::before {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      border: 1px dashed rgba(250, 242, 230, 0.85);
+    }
+
+    .lens-ring::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      border-left: 1.5px solid var(--mesa-red);
+      border-top: 1.5px solid var(--mesa-red);
+    }
+
+    .status-banner {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--mesa-surface);
+      color: var(--mesa-brown);
+      font-size: 12px;
+      text-align: center;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .status-banner.is-shown { display: flex; }
+
+    /* Mesa Control Bar */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 46px;
+      padding-top: 8px;
+      background: var(--mesa-bg);
+    }
+
+    .sync-btn {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid var(--mesa-border);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .sync-btn.is-active {
+      background: rgba(209, 62, 55, 0.1);
+      border-color: var(--mesa-red);
+    }
+
+    .sync-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: var(--mesa-navy);
+      stroke-width: 1.8;
+    }
+
+    .sync-btn.is-active svg {
+      stroke: var(--mesa-red);
+    }
+
+    .tone-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tone-icon.is-warm svg {
+      stroke: var(--mesa-ochre);
+      fill: rgba(173, 115, 0, 0.2);
+    }
+
+    .tone-icon.is-cold svg {
+      stroke: var(--mesa-navy);
+      fill: none;
+    }
+
+    .scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      height: 28px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      background: linear-gradient(90deg, var(--mesa-ochre), var(--mesa-navy));
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      margin-top: -6px;
+      border-radius: 0;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: linear-gradient(90deg, var(--mesa-ochre), var(--mesa-navy));
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="board" id="board">
+      <!-- Left / Top Pane: Machuca (Full 2:1 Cinema Frame) -->
+      <div class="pane" id="pane-0" aria-label="Machuca">
+        <div class="layer-warm">
+          <img id="warm-0" referrerpolicy="no-referrer" alt="" />
+        </div>
+        <div class="layer-cold layer-cold-sweep" id="sweep-0">
+          <img id="cold-sweep-0" referrerpolicy="no-referrer" alt="" />
+        </div>
+        <div class="layer-cold layer-cold-lens" id="lens-0">
+          <img id="cold-lens-0" referrerpolicy="no-referrer" alt="" />
+        </div>
+        <div class="sweep-line" id="line-0"></div>
+        <div class="lens-ring" id="ring-0"></div>
+        <div class="status-banner" id="err-0">Machuca image could not load. Upload it to GitHub and use its filename.</div>
+      </div>
+
+      <!-- Right / Bottom Pane: UN Presence in Uganda -->
+      <div class="pane" id="pane-1" aria-label="ONU en Uganda">
+        <div class="layer-warm">
+          <img id="warm-1" referrerpolicy="no-referrer" alt="" />
+        </div>
+        <div class="layer-cold layer-cold-sweep" id="sweep-1">
+          <img id="cold-sweep-1" referrerpolicy="no-referrer" alt="" />
+        </div>
+        <div class="layer-cold layer-cold-lens" id="lens-1">
+          <img id="cold-lens-1" referrerpolicy="no-referrer" alt="" />
+        </div>
+        <div class="sweep-line" id="line-1"></div>
+        <div class="lens-ring" id="ring-1"></div>
+        <div class="status-banner" id="err-1">UN Uganda image could not load. Upload it to GitHub and use its filename.</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <!-- Toggle Synchronized Twin Lenses -->
+      <button class="sync-btn is-active" id="sync-btn" type="button" aria-label="Sincronizar lentes">
+        <svg viewBox="0 0 24 24">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+        </svg>
+      </button>
+
+      <!-- Warm Nostalgic Memory Icon -->
+      <span class="tone-icon is-warm" aria-hidden="true">
+        <svg viewBox="0 0 24 24" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"></circle>
+          <line x1="12" y1="2.5" x2="12" y2="5"></line>
+          <line x1="12" y1="19" x2="12" y2="21.5"></line>
+          <line x1="2.5" y1="12" x2="5" y2="12"></line>
+          <line x1="19" y1="12" x2="21.5" y2="12"></line>
+        </svg>
+      </span>
+
+      <!-- Full-Frame Warm Memory -> Cold Critical Reality Sweep -->
+      <div class="scrubber-wrap">
+        <input id="gaze-slider" type="range" min="0" max="1000" value="0" aria-label="Mirada infantil a realidad crítica" />
+      </div>
+
+      <!-- Cold Critical Gaze Icon -->
+      <span class="tone-icon is-cold" aria-hidden="true">
+        <svg viewBox="0 0 24 24" stroke-width="1.8">
+          <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"></path>
+          <circle cx="12" cy="12" r="2.8"></circle>
+        </svg>
+      </span>
+    </div>
+  </div>
+
+  <script>
+    const PHOTOS = [
+      "https://pragda.com/wp-content/uploads/2021/03/Machuca-5-1200-600.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/d/d4/United_Nations_Vehicle_-_Outside_Imperial_Beach_Hotel_-_Entebbe_-_Uganda.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    ];
+
+    const board = document.getElementById("board");
+    const panes = [document.getElementById("pane-0"), document.getElementById("pane-1")];
+    const sweeps = [document.getElementById("sweep-0"), document.getElementById("sweep-1")];
+    const lenses = [document.getElementById("lens-0"), document.getElementById("lens-1")];
+    const lines = [document.getElementById("line-0"), document.getElementById("line-1")];
+    const rings = [document.getElementById("ring-0"), document.getElementById("ring-1")];
+    const errs = [document.getElementById("err-0"), document.getElementById("err-1")];
+    const gazeSlider = document.getElementById("gaze-slider");
+    const syncBtn = document.getElementById("sync-btn");
+
+    // Default known aspect ratios (updated automatically on image load)
+    const ratios = [2.0, 1.333];
+    let synced = true;
+    const pos = [
+      { nx: 0.5, ny: 0.5 },
+      { nx: 0.5, ny: 0.5 }
+    ];
+
+    PHOTOS.forEach((src, idx) => {
+      const probe = new Image();
+      probe.referrerPolicy = "no-referrer";
+      probe.onload = () => {
+        if (probe.naturalWidth && probe.naturalHeight) {
+          ratios[idx] = probe.naturalWidth / probe.naturalHeight;
+          layoutPanes();
+        }
+      };
+      probe.onerror = () => errs[idx].classList.add("is-shown");
+      probe.src = src;
+
+      [`warm-${idx}`, `cold-sweep-${idx}`, `cold-lens-${idx}`].forEach((id) => {
+        document.getElementById(id).src = src;
+      });
+    });
+
+    // Dynamically sizes both panes so 100% of Machuca and UN Uganda are visible without cropping
+    function layoutPanes() {
+      const bw = board.clientWidth;
+      const bh = board.clientHeight;
+      if (!bw || !bh) return;
+
+      const gap = 12;
+      const r0 = ratios[0];
+      const r1 = ratios[1];
+
+      // Option 1: Side-by-side sharing equal height
+      const hRow = Math.min(bh, (bw - gap) / (r0 + r1));
+      const w0Row = hRow * r0;
+      const w1Row = hRow * r1;
+      const areaRow = w0Row * hRow + w1Row * hRow;
+
+      // Option 2: Stacked top-and-bottom
+      const hSlotCol = (bh - gap) / 2;
+      const w0Col = Math.min(bw, hSlotCol * r0);
+      const h0Col = w0Col / r0;
+      const w1Col = Math.min(bw, hSlotCol * r1);
+      const h1Col = w1Col / r1;
+      const areaCol = w0Col * h0Col + w1Col * h1Col;
+
+      if (areaRow >= areaCol) {
+        board.classList.remove("is-stacked");
+        panes[0].style.width = `${Math.floor(w0Row)}px`;
+        panes[0].style.height = `${Math.floor(hRow)}px`;
+        panes[1].style.width = `${Math.floor(w1Row)}px`;
+        panes[1].style.height = `${Math.floor(hRow)}px`;
+      } else {
+        board.classList.add("is-stacked");
+        panes[0].style.width = `${Math.floor(w0Col)}px`;
+        panes[0].style.height = `${Math.floor(h0Col)}px`;
+        panes[1].style.width = `${Math.floor(w1Col)}px`;
+        panes[1].style.height = `${Math.floor(h1Col)}px`;
+      }
+
+      renderOptics();
+    }
+
+    function renderOptics() {
+      const sweepPct = (parseFloat(gazeSlider.value) / 1000) * 100;
+      const showSweepLine = sweepPct > 0.4 && sweepPct < 99.6;
+      const showLens = sweepPct < 96;
+
+      panes.forEach((pane, idx) => {
+        const w = pane.clientWidth;
+        const h = pane.clientHeight;
+        if (!w || !h) return;
+
+        // Full-frame cold reality wipe controlled by bottom slider
+        sweeps[idx].style.clipPath = `inset(0 ${(100 - sweepPct).toFixed(2)}% 0 0)`;
+        lines[idx].style.left = `${sweepPct.toFixed(2)}%`;
+        lines[idx].style.opacity = showSweepLine ? "1" : "0";
+
+        // Circular critical reality lens
+        const r = Math.max(46, Math.min(w, h) * 0.27);
+        const px = pos[idx].nx * w;
+        const py = pos[idx].ny * h;
+
+        lenses[idx].style.display = showLens ? "block" : "none";
+        rings[idx].style.display = showLens ? "block" : "none";
+
+        rings[idx].style.width = `${r * 2}px`;
+        rings[idx].style.height = `${r * 2}px`;
+        rings[idx].style.left = `${px}px`;
+        rings[idx].style.top = `${py}px`;
+        lenses[idx].style.clipPath = `circle(${r}px at ${px}px ${py}px)`;
+      });
+    }
+
+    panes.forEach((pane, idx) => {
+      let dragging = false;
+
+      function moveLens(e) {
+        const rect = pane.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        pos[idx] = { nx, ny };
+        if (synced) {
+          pos[1 - idx] = { nx, ny };
+        }
+        renderOptics();
+      }
+
+      pane.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        moveLens(e);
+        pane.setPointerCapture(e.pointerId);
+      });
+
+      pane.addEventListener("pointermove", (e) => {
+        if (dragging || e.pointerType === "mouse") moveLens(e);
+      });
+
+      function stopDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        if (pane.hasPointerCapture(e.pointerId)) pane.releasePointerCapture(e.pointerId);
+      }
+
+      pane.addEventListener("pointerup", stopDrag);
+      pane.addEventListener("pointercancel", stopDrag);
+    });
+
+    syncBtn.addEventListener("click", () => {
+      synced = !synced;
+      syncBtn.classList.toggle("is-active", synced);
+    });
+
+    gazeSlider.addEventListener("input", renderOptics);
+    window.addEventListener("resize", layoutPanes);
+
+    layoutPanes();
+  </script>
+</body>
+</html>

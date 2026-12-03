@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Espacios Compartidos — Carson, Almuerzo y Machuca</title>
+  <style>
+    :root {
+      --mesa-bg: #FAF2E6;
+      --mesa-surface: #EFE4D2;
+      --mesa-navy: #131940;
+      --mesa-brown: #574237;
+      --mesa-red: #D13E37;
+      --mesa-border: rgba(87, 66, 55, 0.34);
+      --mesa-track: rgba(87, 66, 55, 0.24);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--mesa-bg);
+      color: var(--mesa-brown);
+      font-family: Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 10px 12px 8px;
+      background: var(--mesa-bg);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 230px;
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       MODE 1: 3-PANEL PERSPECTIVE ACCORDION
+       ============================================================ */
+    .triptych {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+    }
+
+    .panel {
+      position: relative;
+      flex: 1 1 0%;
+      height: 100%;
+      overflow: hidden;
+      border: 1px solid var(--mesa-border);
+      background: var(--mesa-surface);
+      cursor: pointer;
+      transition: flex-grow 0.42s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+    }
+
+    .triptych.is-scrubbing .panel {
+      transition: border-color 0.2s ease;
+    }
+
+    .panel:hover {
+      border-color: var(--mesa-navy);
+    }
+
+    .panel.is-focused {
+      border-color: var(--mesa-navy);
+      box-shadow: 0 6px 18px rgba(19, 25, 64, 0.12);
+    }
+
+    .panel img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      transition: filter 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Keep key subjects centered even when a panel narrows */
+    #img-carson  { object-position: 50% 48%; }
+    #img-lunch   { object-position: 50% 50%; }
+    #img-machuca { object-position: 50% 36%; }
+
+    .triptych.has-focus .panel:not(.is-focused) img {
+      filter: sepia(0.22) brightness(0.88) contrast(0.94);
+    }
+
+    /* Subtle Mesa Terracotta Accent Bar on Active Perspective */
+    .panel-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: var(--mesa-red);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.35s ease;
+      z-index: 4;
+    }
+
+    .panel.is-focused .panel-bar {
+      transform: scaleX(1);
+    }
+
+    .fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--mesa-surface);
+      color: var(--mesa-brown);
+      font-size: 12px;
+      text-align: center;
+      padding: 14px;
+      z-index: 6;
+    }
+
+    .panel.is-broken .fallback { display: flex; }
+    .panel.is-broken img { display: none; }
+
+    /* ============================================================
+       MODE 2: SHARED-SPACE WINDOW (Carson + Lunch inside Machuca)
+       ============================================================ */
+    .shared-space {
+      position: absolute;
+      inset: 0;
+      display: none;
+      border: 1px solid var(--mesa-border);
+      background: var(--mesa-surface);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .shared-space.is-visible {
+      display: block;
+    }
+
+    .shared-space:active {
+      cursor: grabbing;
+    }
+
+    .shared-base {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 36%;
+      pointer-events: none;
+    }
+
+    /* Full-stage overlay clipped to the draggable architectural window */
+    .shared-overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      pointer-events: none;
+      clip-path: inset(22% 24% 22% 24%);
+      z-index: 3;
+    }
+
+    .shared-overlay img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .shared-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1.5px;
+      background: rgba(250, 242, 230, 0.85);
+      box-shadow: 0 0 0 1px rgba(19, 25, 64, 0.35);
+    }
+
+    .window-frame {
+      position: absolute;
+      left: 24%;
+      top: 22%;
+      width: 52%;
+      height: 56%;
+      border: 2px solid var(--mesa-bg);
+      box-shadow:
+        0 0 0 1.5px var(--mesa-navy),
+        0 12px 28px rgba(19, 25, 64, 0.35);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .window-frame::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-top: 3px solid var(--mesa-red);
+    }
+
+    /* ============================================================
+       MESA BOTTOM CONTROL BAR
+       ============================================================ */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 46px;
+      padding-top: 8px;
+      background: var(--mesa-bg);
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid var(--mesa-border);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(19, 25, 64, 0.06);
+      border-color: var(--mesa-navy);
+    }
+
+    .icon-btn.is-active {
+      background: rgba(209, 62, 55, 0.1);
+      border-color: var(--mesa-red);
+    }
+
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: var(--mesa-navy);
+      stroke-width: 1.8;
+    }
+
+    .icon-btn.is-active svg {
+      stroke: var(--mesa-red);
+    }
+
+    .scrubber-wrap {
+      position: relative;
+      flex: 1;
+      height: 28px;
+      display: flex;
+      align-items: center;
+    }
+
+    .scrubber-wrap.is-dimmed {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .dots {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .dot {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      transform: translate(-50%, -50%);
+      background: var(--mesa-bg);
+      border: 2px solid var(--mesa-brown);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .dot[data-stop="0"]   { left: 0%; }
+    .dot[data-stop="0.5"] { left: 50%; }
+    .dot[data-stop="1"]   { left: 100%; }
+
+    .dot.is-active {
+      background: var(--mesa-navy);
+      border-color: var(--mesa-navy);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      background: var(--mesa-track);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      margin-top: -6px;
+      border-radius: 0;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: var(--mesa-track);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage" id="stage">
+      <!-- Mode 1: Interactive 3-Panel Perspective Triptych -->
+      <div class="triptych" id="triptych">
+        <div class="panel" id="panel-0" tabindex="0" aria-label="Carson Elementary">
+          <img id="img-carson" referrerpolicy="no-referrer" alt="" />
+          <div class="panel-bar"></div>
+          <div class="fallback">Carson Elementary image could not load. Upload it to GitHub and use its filename.</div>
+        </div>
+
+        <div class="panel" id="panel-1" tabindex="0" aria-label="Almuerzo escolar en San Diego">
+          <img id="img-lunch" referrerpolicy="no-referrer" alt="" />
+          <div class="panel-bar"></div>
+          <div class="fallback">School lunch image could not load. Upload it to GitHub and use its filename.</div>
+        </div>
+
+        <div class="panel" id="panel-2" tabindex="0" aria-label="Machuca en el aula">
+          <img id="img-machuca" referrerpolicy="no-referrer" alt="" />
+          <div class="panel-bar"></div>
+          <div class="fallback">Machuca image could not load. Upload it to GitHub and use its filename.</div>
+        </div>
+      </div>
+
+      <!-- Mode 2: Shared-Space Window (Carson + Lunch inside Machuca) -->
+      <div class="shared-space" id="shared-space" aria-label="Espacio compartido">
+        <img class="shared-base" id="shared-machuca" referrerpolicy="no-referrer" alt="" />
+        <div class="shared-overlay" id="shared-overlay">
+          <img id="shared-carson" referrerpolicy="no-referrer" alt="" />
+          <img id="shared-lunch" referrerpolicy="no-referrer" alt="" />
+          <div class="shared-divider"></div>
+        </div>
+        <div class="window-frame" id="window-frame"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <!-- Toggle Shared-Space Window Mode -->
+      <button class="icon-btn" id="shared-btn" type="button" aria-label="Superponer espacios escolares">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="11" height="11"></rect>
+          <rect x="10" y="10" width="11" height="11"></rect>
+        </svg>
+      </button>
+
+      <!-- Perspective Scrubber -->
+      <div class="scrubber-wrap" id="scrubber-wrap">
+        <div class="dots">
+          <button class="dot" type="button" data-stop="0" aria-label="Carson Elementary"></button>
+          <button class="dot" type="button" data-stop="0.5" aria-label="Almuerzo escolar"></button>
+          <button class="dot" type="button" data-stop="1" aria-label="Machuca"></button>
+        </div>
+        <input id="scrubber" type="range" min="0" max="1000" value="500" aria-label="Cambiar perspectiva" />
+      </div>
+
+      <!-- Reset to Equal 3-Way Triptych -->
+      <button class="icon-btn is-active" id="even-btn" type="button" aria-label="Vista equilibrada">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="4" width="4.5" height="16"></rect>
+          <rect x="9.75" y="4" width="4.5" height="16"></rect>
+          <rect x="16.5" y="4" width="4.5" height="16"></rect>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const PHOTOS = {
+      carson: "https://imagescdn.homes.com/i2/pyxzRRlbXdPcwdS9dbCxCBnCkam0oSXmAqa5gxdrlps/117/carson-elementary-school-san-diego-ca-schoolphoto.jpg?p=1",
+      lunch: "https://media.nbcsandiego.com/2023/08/Poway-unified-school-lunch.png?resize=1200%2C675&quality=85&strip=all",
+      machuca: "https://pragda.com/wp-content/uploads/2021/02/MACHUCA-4-1200-600.jpg"
+    };
+
+    const triptych = document.getElementById("triptych");
+    const panels = [
+      document.getElementById("panel-0"),
+      document.getElementById("panel-1"),
+      document.getElementById("panel-2")
+    ];
+    const sharedSpace = document.getElementById("shared-space");
+    const sharedOverlay = document.getElementById("shared-overlay");
+    const windowFrame = document.getElementById("window-frame");
+    const sharedBtn = document.getElementById("shared-btn");
+    const evenBtn = document.getElementById("even-btn");
+    const scrubberWrap = document.getElementById("scrubber-wrap");
+    const scrubber = document.getElementById("scrubber");
+    const dots = Array.from(document.querySelectorAll(".dot"));
+
+    function bindImg(id, src, panelIdx) {
+      const el = document.getElementById(id);
+      el.onerror = () => {
+        if (panelIdx !== null) panels[panelIdx].classList.add("is-broken");
+      };
+      el.src = src;
+    }
+
+    bindImg("img-carson", PHOTOS.carson, 0);
+    bindImg("img-lunch", PHOTOS.lunch, 1);
+    bindImg("img-machuca", PHOTOS.machuca, 2);
+
+    bindImg("shared-machuca", PHOTOS.machuca, null);
+    bindImg("shared-carson", PHOTOS.carson, null);
+    bindImg("shared-lunch", PHOTOS.lunch, null);
+
+    let mode = "triptych"; // "triptych" | "shared"
+    let isEven = true;
+    let focusPos = 0.5; // 0 = Carson, 0.5 = Lunch, 1 = Machuca
+
+    function setEvenSplit() {
+      isEven = true;
+      evenBtn.classList.add("is-active");
+      triptych.classList.remove("has-focus");
+      panels.forEach((p) => {
+        p.style.flexGrow = "1";
+        p.classList.remove("is-focused");
+      });
+      dots.forEach((d) => d.classList.remove("is-active"));
+    }
+
+    function applyFocus(p) {
+      isEven = false;
+      focusPos = Math.max(0, Math.min(1, p));
+      scrubber.value = Math.round(focusPos * 1000);
+      evenBtn.classList.remove("is-active");
+      triptych.classList.add("has-focus");
+
+      const stops = [0, 0.5, 1];
+      let closestIdx = 0;
+      let minDist = Infinity;
+
+      stops.forEach((stop, idx) => {
+        const dist = Math.abs(focusPos - stop);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+        const raw = Math.max(0, 1 - dist * 2);
+        const eased = raw * raw * (3 - 2 * raw);
+        const weight = 1 + eased * 5.6;
+        panels[idx].style.flexGrow = weight.toFixed(3);
+      });
+
+      panels.forEach((panel, idx) => {
+        panel.classList.toggle("is-focused", idx === closestIdx);
+      });
+
+      dots.forEach((dot, idx) => {
+        dot.classList.toggle("is-active", idx === closestIdx && minDist < 0.22);
+      });
+    }
+
+    panels.forEach((panel, idx) => {
+      const stopVal = idx * 0.5;
+      panel.addEventListener("click", () => {
+        if (!isEven && Math.abs(focusPos - stopVal) < 0.04) {
+          setEvenSplit();
+        } else {
+          applyFocus(stopVal);
+        }
+      });
+
+      panel.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          applyFocus(stopVal);
+        }
+      });
+    });
+
+    dots.forEach((dot) => {
+      dot.addEventListener("click", () => {
+        triptych.classList.remove("is-scrubbing");
+        applyFocus(parseFloat(dot.dataset.stop));
+      });
+    });
+
+    scrubber.addEventListener("pointerdown", () => {
+      triptych.classList.add("is-scrubbing");
+    });
+
+    scrubber.addEventListener("input", () => {
+      applyFocus(parseFloat(scrubber.value) / 1000);
+    });
+
+    window.addEventListener("pointerup", () => {
+      triptych.classList.remove("is-scrubbing");
+    });
+
+    evenBtn.addEventListener("click", () => {
+      if (mode === "shared") toggleSharedMode();
+      setEvenSplit();
+    });
+
+    // Mode 2: Draggable Shared-Space Window
+    let winCx = 0.5;
+    let winCy = 0.5;
+
+    function renderWindow() {
+      const halfW = 0.26;
+      const halfH = 0.28;
+      const cx = Math.max(halfW + 0.02, Math.min(1 - halfW - 0.02, winCx));
+      const cy = Math.max(halfH + 0.03, Math.min(1 - halfH - 0.03, winCy));
+      winCx = cx;
+      winCy = cy;
+
+      const left = ((cx - halfW) * 100).toFixed(2);
+      const right = ((1 - (cx + halfW)) * 100).toFixed(2);
+      const top = ((cy - halfH) * 100).toFixed(2);
+      const bottom = ((1 - (cy + halfH)) * 100).toFixed(2);
+
+      sharedOverlay.style.clipPath = `inset(${top}% ${right}% ${bottom}% ${left}%)`;
+      windowFrame.style.left = `${left}%`;
+      windowFrame.style.top = `${top}%`;
+      windowFrame.style.width = `${(halfW * 200).toFixed(2)}%`;
+      windowFrame.style.height = `${(halfH * 200).toFixed(2)}%`;
+    }
+
+    function toggleSharedMode() {
+      mode = mode === "triptych" ? "shared" : "triptych";
+      const isShared = mode === "shared";
+      sharedSpace.classList.toggle("is-visible", isShared);
+      sharedBtn.classList.toggle("is-active", isShared);
+      scrubberWrap.classList.toggle("is-dimmed", isShared);
+      if (isShared) {
+        evenBtn.classList.remove("is-active");
+        renderWindow();
+      } else if (isEven) {
+        evenBtn.classList.add("is-active");
+      }
+    }
+
+    sharedBtn.addEventListener("click", toggleSharedMode);
+
+    let draggingWin = false;
+    sharedSpace.addEventListener("pointerdown", (e) => {
+      draggingWin = true;
+      moveWin(e);
+      sharedSpace.setPointerCapture(e.pointerId);
+    });
+
+    sharedSpace.addEventListener("pointermove", (e) => {
+      if (!draggingWin) return;
+      moveWin(e);
+    });
+
+    function moveWin(e) {
+      const rect = sharedSpace.getBoundingClientRect();
+      winCx = (e.clientX - rect.left) / rect.width;
+      winCy = (e.clientY - rect.top) / rect.height;
+      renderWindow();
+    }
+
+    function stopWin(e) {
+      if (!draggingWin) return;
+      draggingWin = false;
+      if (sharedSpace.hasPointerCapture(e.pointerId)) {
+        sharedSpace.releasePointerCapture(e.pointerId);
+      }
+    }
+
+    sharedSpace.addEventListener("pointerup", stopWin);
+    sharedSpace.addEventListener("pointercancel", stopWin);
+
+    setEvenSplit();
+  </script>
+</body>
+</html>

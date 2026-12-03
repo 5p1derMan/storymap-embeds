@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>El Horizonte Cerrado</title>
+  <style>
+    :root {
+      --mesa-bg: #FAF2E6;
+      --mesa-surface: #EFE4D2;
+      --mesa-navy: #131940;
+      --mesa-brown: #574237;
+      --mesa-border: rgba(87, 66, 55, 0.32);
+      --mesa-track: rgba(87, 66, 55, 0.22);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--mesa-bg);
+      color: var(--mesa-brown);
+      font-family: Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 10px 12px 8px;
+      background: var(--mesa-bg);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 230px;
+      overflow: hidden;
+      border: 1px solid var(--mesa-border);
+      background: #1A1614;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    .scene-world {
+      position: absolute;
+      inset: -10px;
+      will-change: transform;
+      transition: transform 0.12s ease-out;
+    }
+
+    /* Full base image for each stage */
+    .base-layer {
+      position: absolute;
+      inset: 0;
+      background-repeat: no-repeat;
+      will-change: opacity, transform;
+    }
+
+    /* Architectural Picket / Gate Strips */
+    .pickets-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .picket {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      background-repeat: no-repeat;
+      will-change: transform, opacity;
+    }
+
+    .picket-edge {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: 2px;
+      background: rgba(19, 25, 64, 0.55);
+      box-shadow: -1px 0 0 rgba(250, 242, 230, 0.35);
+      opacity: 0;
+    }
+
+    /* Closing Gate Bars (Washington -> Border Wall compression) */
+    .gate-frame {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      border-left: 0px solid var(--mesa-navy);
+      border-right: 0px solid var(--mesa-navy);
+      box-shadow: inset 0 0 0 0 rgba(19, 25, 64, 0.4);
+    }
+
+    .status-banner {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--mesa-surface);
+      color: var(--mesa-brown);
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+      z-index: 20;
+    }
+
+    .status-banner.is-shown { display: flex; }
+
+    /* Mesa Bottom Bar */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 46px;
+      padding-top: 8px;
+      background: var(--mesa-bg);
+    }
+
+    .play-btn {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid var(--mesa-border);
+      color: var(--mesa-navy);
+      cursor: pointer;
+    }
+
+    .play-btn:hover {
+      background: rgba(19, 25, 64, 0.06);
+      border-color: var(--mesa-navy);
+    }
+
+    .play-btn svg {
+      width: 13px;
+      height: 13px;
+      fill: var(--mesa-navy);
+    }
+
+    .scrubber-wrap {
+      position: relative;
+      flex: 1;
+      height: 28px;
+      display: flex;
+      align-items: center;
+    }
+
+    .dots {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .dot {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      transform: translate(-50%, -50%);
+      background: var(--mesa-bg);
+      border: 2px solid var(--mesa-brown);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .dot[data-stop="0"]   { left: 0%; }
+    .dot[data-stop="0.5"] { left: 50%; }
+    .dot[data-stop="1"]   { left: 100%; }
+
+    .dot.is-passed {
+      background: var(--mesa-navy);
+      border-color: var(--mesa-navy);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      background: var(--mesa-track);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      margin-top: -6px;
+      border-radius: 0;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: var(--mesa-track);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage" id="stage" tabindex="0" aria-label="De campos abiertos a muros">
+      <div class="scene-world" id="scene-world">
+        <div class="base-layer" id="base-under"></div>
+        <div class="pickets-layer" id="pickets-layer"></div>
+        <div class="gate-frame" id="gate-frame"></div>
+      </div>
+      <div class="status-banner" id="status-banner"></div>
+    </div>
+
+    <div class="controls">
+      <button class="play-btn" id="play-btn" type="button" aria-label="Reproducir transición">
+        <svg id="play-icon" viewBox="0 0 16 16">
+          <polygon points="4,2 14,8 4,14"></polygon>
+        </svg>
+      </button>
+
+      <div class="scrubber-wrap">
+        <div class="dots">
+          <button class="dot is-passed" type="button" data-stop="0" aria-label="Uganda"></button>
+          <button class="dot" type="button" data-stop="0.5" aria-label="Washington"></button>
+          <button class="dot" type="button" data-stop="1" aria-label="Frontera"></button>
+        </div>
+        <input id="scrubber" type="range" min="0" max="1000" value="0" aria-label="Progreso de cierre" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const IMAGES = [
+      "https://andersonsinuganda.wordpress.com/wp-content/uploads/2015/10/cropped-imgp6795.jpg",
+      "https://www.fenceauthority.com/wp-content/uploads/2018/06/41241846972_e3534c240d_o-1024x686.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/a/ab/Border_Wall_at_Tijuana_and_San_Diego_Border.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    ];
+
+    const PICKET_COUNT = 10;
+    const stage = document.getElementById("stage");
+    const sceneWorld = document.getElementById("scene-world");
+    const baseUnder = document.getElementById("base-under");
+    const picketsLayer = document.getElementById("pickets-layer");
+    const gateFrame = document.getElementById("gate-frame");
+    const statusBanner = document.getElementById("status-banner");
+    const scrubber = document.getElementById("scrubber");
+    const playBtn = document.getElementById("play-btn");
+    const playIcon = document.getElementById("play-icon");
+    const dots = Array.from(document.querySelectorAll(".dot"));
+
+    const meta = [
+      { w: 1600, h: 1000 },
+      { w: 1024, h: 686 },
+      { w: 1600, h: 1000 }
+    ];
+
+    IMAGES.forEach((src, i) => {
+      const probe = new Image();
+      probe.referrerPolicy = "no-referrer";
+      probe.onload = () => {
+        meta[i] = { w: probe.naturalWidth || meta[i].w, h: probe.naturalHeight || meta[i].h };
+        render(progress);
+      };
+      probe.onerror = () => {
+        statusBanner.textContent = `Image ${i + 1} could not load. Upload the saved image to your GitHub repo and replace its URL with the filename.`;
+        statusBanner.classList.add("is-shown");
+      };
+      probe.src = src;
+    });
+
+    const pickets = [];
+    for (let i = 0; i < PICKET_COUNT; i++) {
+      const el = document.createElement("div");
+      el.className = "picket";
+      const edge = document.createElement("div");
+      edge.className = "picket-edge";
+      el.appendChild(edge);
+      picketsLayer.appendChild(el);
+      pickets.push({ el, edge });
+    }
+
+    function getCoverMetrics(imgIdx) {
+      const ww = sceneWorld.clientWidth || stage.clientWidth + 20;
+      const wh = sceneWorld.clientHeight || stage.clientHeight + 20;
+      const iw = meta[imgIdx].w;
+      const ih = meta[imgIdx].h;
+      const scale = Math.max(ww / iw, wh / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const ox = (ww - dw) / 2;
+
+      // Anchor middle image (index 1) to the bottom so the fence stays fully visible and crops the top instead
+      const oy = imgIdx === 1 ? (wh - dh - 6) : ((wh - dh) / 2);
+
+      return { ww, wh, dw, dh, ox, oy };
+    }
+
+    function paintFullLayer(el, imgIdx) {
+      const { dw, dh, ox, oy } = getCoverMetrics(imgIdx);
+      el.style.backgroundImage = `url("${IMAGES[imgIdx]}")`;
+      el.style.backgroundSize = `${dw.toFixed(1)}px ${dh.toFixed(1)}px`;
+      el.style.backgroundPosition = `${ox.toFixed(1)}px ${oy.toFixed(1)}px`;
+    }
+
+    let progress = 0;
+    let isPlaying = false;
+    let direction = 1;
+    let lastTs = null;
+    const CYCLE_MS = 5400;
+
+    function render(p) {
+      progress = Math.max(0, Math.min(1, p));
+      scrubber.value = Math.round(progress * 1000);
+
+      dots.forEach((dot) => {
+        const stop = parseFloat(dot.dataset.stop);
+        dot.classList.toggle("is-passed", progress + 0.005 >= stop);
+      });
+
+      const isFirstHalf = progress <= 0.5;
+      const baseIdx = isFirstHalf ? 0 : 1;
+      const topIdx = isFirstHalf ? 1 : 2;
+      const t = isFirstHalf ? progress * 2 : (progress - 0.5) * 2;
+
+      paintFullLayer(baseUnder, baseIdx);
+
+      const { ww, wh, dw, dh, ox, oy } = getCoverMetrics(topIdx);
+      const picketW = ww / PICKET_COUNT;
+      const transitionTension = Math.sin(t * Math.PI);
+
+      pickets.forEach((pk, idx) => {
+        const left = idx * picketW;
+        pk.el.style.backgroundImage = `url("${IMAGES[topIdx]}")`;
+        pk.el.style.backgroundSize = `${dw.toFixed(1)}px ${dh.toFixed(1)}px`;
+        pk.el.style.backgroundPosition = `${(ox - left).toFixed(1)}px ${oy.toFixed(1)}px`;
+
+        if (isFirstHalf) {
+          const stagger = (idx % 2 === 0 ? 0.0 : 0.08) + (idx / PICKET_COUNT) * 0.12;
+          const localT = Math.max(0, Math.min(1, (t * 1.2) - stagger));
+          const eased = 1 - Math.pow(1 - localT, 3);
+          const dir = idx % 2 === 0 ? 1 : -1;
+          const offsetY = (1 - eased) * wh * dir;
+
+          pk.el.style.opacity = localT > 0.01 ? "1" : "0";
+          pk.el.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
+        } else {
+          const distFromCenter = Math.abs(idx - (PICKET_COUNT - 1) / 2) / ((PICKET_COUNT - 1) / 2);
+          const stagger = (1 - distFromCenter) * 0.18;
+          const localT = Math.max(0, Math.min(1, (t * 1.18) - stagger));
+          const eased = 1 - Math.pow(1 - localT, 3);
+          const side = idx < PICKET_COUNT / 2 ? -1 : 1;
+          const offsetX = (1 - eased) * (ww * 0.55) * side;
+
+          pk.el.style.opacity = localT > 0.01 ? "1" : "0";
+          pk.el.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0)`;
+        }
+
+        pk.edge.style.opacity = (transitionTension * 0.85).toFixed(2);
+      });
+
+      const borderPx = Math.round(progress * 10);
+      gateFrame.style.borderLeftWidth = `${borderPx}px`;
+      gateFrame.style.borderRightWidth = `${borderPx}px`;
+    }
+
+    function setPlaying(next) {
+      isPlaying = next;
+      lastTs = null;
+      playIcon.innerHTML = isPlaying
+        ? '<rect x="3" y="2" width="3.5" height="12"></rect><rect x="9.5" y="2" width="3.5" height="12"></rect>'
+        : '<polygon points="4,2 14,8 4,14"></polygon>';
+      if (isPlaying) {
+        if (progress >= 0.998) direction = -1;
+        if (progress <= 0.002) direction = 1;
+        requestAnimationFrame(tick);
+      }
+    }
+
+    function tick(ts) {
+      if (!isPlaying) return;
+      if (lastTs !== null) {
+        let next = progress + ((ts - lastTs) / CYCLE_MS) * direction;
+        if (next >= 1) { next = 1; direction = -1; }
+        if (next <= 0) { next = 0; direction = 1; }
+        render(next);
+      }
+      lastTs = ts;
+      requestAnimationFrame(tick);
+    }
+
+    scrubber.addEventListener("input", () => {
+      if (isPlaying) setPlaying(false);
+      render(parseFloat(scrubber.value) / 1000);
+    });
+
+    dots.forEach((dot) => {
+      dot.addEventListener("click", () => {
+        if (isPlaying) setPlaying(false);
+        render(parseFloat(dot.dataset.stop));
+      });
+    });
+
+    playBtn.addEventListener("click", () => setPlaying(!isPlaying));
+
+    let dragging = false;
+    let startX = 0;
+    let startP = 0;
+
+    stage.addEventListener("pointerdown", (e) => {
+      if (isPlaying) setPlaying(false);
+      dragging = true;
+      startX = e.clientX;
+      startP = progress;
+      stage.setPointerCapture(e.pointerId);
+    });
+
+    stage.addEventListener("pointermove", (e) => {
+      const rect = stage.getBoundingClientRect();
+      if (!dragging) {
+        const openness = 1 - progress;
+        const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+        sceneWorld.style.transform = `translate3d(${(-nx * 8 * openness).toFixed(1)}px, ${(-ny * 6 * openness).toFixed(1)}px, 0)`;
+        return;
+      }
+      sceneWorld.style.transform = "translate3d(0,0,0)";
+      render(startP + ((e.clientX - startX) / rect.width) * 0.55);
+    });
+
+    stage.addEventListener("pointerleave", () => {
+      sceneWorld.style.transform = "translate3d(0,0,0)";
+    });
+
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      if (stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+    }
+
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+
+    stage.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (isPlaying) setPlaying(false);
+        render(progress + 0.05);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (isPlaying) setPlaying(false);
+        render(progress - 0.05);
+      }
+    });
+
+    window.addEventListener("resize", () => render(progress));
+    render(0);
+  </script>
+</body>
+</html>
