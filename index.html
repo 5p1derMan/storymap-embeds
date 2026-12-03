@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StoryMap Embeds — Directory</title>
+  <style>
+    :root {
+      --mesa-bg: #FAF2E6;
+      --mesa-card: #F3E7D4;
+      --mesa-navy: #131940;
+      --mesa-brown: #574237;
+      --mesa-slate: #3A4F64;
+      --mesa-red: #D13E37;
+      --mesa-teal: #2B6960;
+      --mesa-ochre: #AD7300;
+      --mesa-border: rgba(87, 66, 55, 0.32);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--mesa-bg);
+      background-image:
+        linear-gradient(rgba(87, 66, 55, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(87, 66, 55, 0.035) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: var(--mesa-brown);
+      font-family: Georgia, "Times New Roman", serif;
+      padding: 28px 18px 48px;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--mesa-navy);
+      margin-bottom: 20px;
+    }
+
+    .kicker {
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--mesa-ochre);
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: 26px;
+      color: var(--mesa-navy);
+      line-height: 1.15;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .count-badge {
+      font-size: 12.5px;
+      font-style: italic;
+      color: var(--mesa-slate);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      background: var(--mesa-bg);
+      border: 1.5px solid var(--mesa-border);
+      color: var(--mesa-navy);
+      font-family: Georgia, serif;
+      font-size: 12.5px;
+      font-weight: bold;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--mesa-navy);
+      background: rgba(19, 25, 64, 0.05);
+    }
+
+    .btn-primary {
+      background: var(--mesa-navy);
+      border-color: var(--mesa-navy);
+      color: var(--mesa-bg);
+    }
+
+    .btn-primary:hover {
+      background: #1f2861;
+      border-color: #1f2861;
+    }
+
+    .btn-primary.is-copied {
+      background: var(--mesa-teal);
+      border-color: var(--mesa-teal);
+      color: var(--mesa-bg);
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--mesa-card);
+      border: 1px solid var(--mesa-border);
+      border-left: 4px solid var(--mesa-navy);
+      padding: 14px 16px;
+      transition: border-left-color 0.2s ease;
+    }
+
+    .card:hover {
+      border-left-color: var(--mesa-ochre);
+    }
+
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .file-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 220px;
+      flex: 1;
+    }
+
+    .file-name {
+      font-size: 17px;
+      font-weight: bold;
+      color: var(--mesa-navy);
+    }
+
+    .file-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--mesa-slate);
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .preview-box {
+      display: none;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--mesa-border);
+    }
+
+    .preview-box.is-open {
+      display: block;
+    }
+
+    .preview-box iframe {
+      width: 100%;
+      height: 360px;
+      border: 1px solid var(--mesa-border);
+      background: var(--mesa-bg);
+      display: block;
+    }
+
+    .status-msg {
+      padding: 24px;
+      text-align: center;
+      background: var(--mesa-card);
+      border: 1px solid var(--mesa-border);
+      font-size: 14px;
+      color: var(--mesa-slate);
+    }
+
+    .status-msg.is-error {
+      border-color: var(--mesa-red);
+      color: var(--mesa-red);
+    }
+
+    footer {
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px solid var(--mesa-border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-style: italic;
+      color: var(--mesa-slate);
+    }
+
+    footer a {
+      color: var(--mesa-navy);
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="kicker">5p1derMan / storymap-embeds</div>
+        <h1>StoryMap Embed Directory</h1>
+      </div>
+      <div class="header-actions">
+        <span class="count-badge" id="file-count">Loading…</span>
+        <button class="btn" id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <main class="list" id="embed-list">
+      <div class="status-msg">Scanning repository for HTML embeds…</div>
+    </main>
+
+    <footer>
+      <span>Auto-updates whenever you upload a new .html file to GitHub.</span>
+      <a href="https://github.com/5p1derMan/storymap-embeds" target="_blank" rel="noopener">Open GitHub Repo ↗</a>
+    </footer>
+  </div>
+
+  <script>
+    const OWNER = "5p1derMan";
+    const REPO = "storymap-embeds";
+    const PAGES_BASE = `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
+    const API_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
+
+    const listEl = document.getElementById("embed-list");
+    const countEl = document.getElementById("file-count");
+    const refreshBtn = document.getElementById("refresh-btn");
+
+    function copyText(text, btn) {
+      const done = () => {
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        btn.classList.add("is-copied");
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove("is-copied");
+        }, 1600);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, callback) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        callback();
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    async function loadFiles() {
+      countEl.textContent = "Scanning…";
+      listEl.innerHTML = `<div class="status-msg">Scanning repository for HTML embeds…</div>`;
+
+      try {
+        const res = await fetch(API_URL, {
+          headers: { "Accept": "application/vnd.github.v3+json" },
+          cache: "no-store"
+        });
+
+        if (!res.ok) {
+          throw new Error(`GitHub API returned ${res.status}`);
+        }
+
+        const items = await res.json();
+        const htmlFiles = items
+          .filter((item) =>
+            item.type === "file" &&
+            item.name.toLowerCase().endsWith(".html") &&
+            item.name.toLowerCase() !== "index.html"
+          )
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        countEl.textContent = `${htmlFiles.length} embed${htmlFiles.length === 1 ? "" : "s"} found`;
+
+        if (htmlFiles.length === 0) {
+          listEl.innerHTML = `<div class="status-msg">No .html embeds found in the root folder yet.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = "";
+
+        htmlFiles.forEach((file) => {
+          const fullUrl = `${PAGES_BASE}${encodeURIComponent(file.name)}`;
+
+          const card = document.createElement("article");
+          card.className = "card";
+
+          const top = document.createElement("div");
+          top.className = "card-top";
+
+          const info = document.createElement("div");
+          info.className = "file-info";
+
+          const title = document.createElement("div");
+          title.className = "file-name";
+          title.textContent = file.name;
+
+          const urlText = document.createElement("div");
+          urlText.className = "file-url";
+          urlText.textContent = fullUrl;
+
+          info.append(title, urlText);
+
+          const actions = document.createElement("div");
+          actions.className = "card-actions";
+
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "btn btn-primary";
+          copyBtn.type = "button";
+          copyBtn.textContent = "Copy Link";
+          copyBtn.addEventListener("click", () => copyText(fullUrl, copyBtn));
+
+          const previewBtn = document.createElement("button");
+          previewBtn.className = "btn";
+          previewBtn.type = "button";
+          previewBtn.textContent = "Preview";
+
+          const openLink = document.createElement("a");
+          openLink.className = "btn";
+          openLink.href = fullUrl;
+          openLink.target = "_blank";
+          openLink.rel = "noopener";
+          openLink.textContent = "Open ↗";
+
+          actions.append(copyBtn, previewBtn, openLink);
+          top.append(info, actions);
+
+          const previewBox = document.createElement("div");
+          previewBox.className = "preview-box";
+
+          previewBtn.addEventListener("click", () => {
+            const isOpen = previewBox.classList.toggle("is-open");
+            previewBtn.textContent = isOpen ? "Hide Preview" : "Preview";
+            if (isOpen && !previewBox.querySelector("iframe")) {
+              const frame = document.createElement("iframe");
+              frame.src = fullUrl;
+              frame.title = file.name;
+              frame.loading = "lazy";
+              previewBox.appendChild(frame);
+            }
+          });
+
+          card.append(top, previewBox);
+          listEl.appendChild(card);
+        });
+      } catch (err) {
+        countEl.textContent = "Error";
+        listEl.innerHTML = `<div class="status-msg is-error">Could not load files automatically (${err.message}). Wait a moment or check your GitHub repository directly.</div>`;
+      }
+    }
+
+    refreshBtn.addEventListener("click", loadFiles);
+    loadFiles();
+  </script>
+</body>
+</html>
