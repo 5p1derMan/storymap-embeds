@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ética, IA y Personas — Simulador de Proceso</title>
+  <style>
+    :root {
+      --mesa-bg: #FAF2E6;
+      --mesa-card: #F3E7D4;
+      --mesa-navy: #131940;
+      --mesa-brown: #574237;
+      --mesa-slate: #3A4F64;
+      --mesa-red: #D13E37;
+      --mesa-red-dark: #8C1D18;
+      --mesa-green: #2B6960;
+      --mesa-green-light: #3C8A7E;
+      --mesa-ochre: #AD7300;
+      --mesa-border: rgba(87, 66, 55, 0.34);
+      --mesa-track: rgba(87, 66, 55, 0.24);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--mesa-bg);
+      color: var(--mesa-brown);
+      font-family: Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 10px 12px 8px;
+      background: var(--mesa-bg);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 255px;
+      border: 1px solid var(--mesa-border);
+      background-color: var(--mesa-card);
+      background-image:
+        linear-gradient(rgba(87, 66, 55, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(87, 66, 55, 0.04) 1px, transparent 1px);
+      background-size: 28px 28px;
+      overflow: hidden;
+    }
+
+    /* Subtle Top Status Strip */
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-pill {
+      padding: 4px 10px;
+      background: rgba(250, 242, 230, 0.92);
+      border: 1px solid var(--mesa-border);
+      font-size: 12px;
+      color: var(--mesa-brown);
+      letter-spacing: 0.02em;
+    }
+
+    .hud-pill strong {
+      color: var(--mesa-navy);
+    }
+
+    .hud-pill.is-bad strong { color: var(--mesa-red); }
+    .hud-pill.is-good strong { color: var(--mesa-green); }
+
+    svg.factory {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Bottom Mesa Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+      padding-top: 8px;
+      background: var(--mesa-bg);
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: 1px solid var(--mesa-border);
+      padding: 6px 10px;
+      font-family: Georgia, serif;
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--mesa-brown);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--mesa-navy);
+    }
+
+    .mode-btn.is-bad.is-active {
+      background: var(--mesa-red);
+      border-color: var(--mesa-red);
+      color: var(--mesa-bg);
+    }
+
+    .mode-btn.is-mid.is-active {
+      background: var(--mesa-navy);
+      border-color: var(--mesa-navy);
+      color: var(--mesa-bg);
+    }
+
+    .mode-btn.is-good.is-active {
+      background: var(--mesa-green);
+      border-color: var(--mesa-green);
+      color: var(--mesa-bg);
+    }
+
+    .scrubber-wrap {
+      position: relative;
+      flex: 1;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      min-width: 80px;
+    }
+
+    .center-tick {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2px;
+      height: 10px;
+      background: var(--mesa-brown);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      background: linear-gradient(90deg, var(--mesa-red), var(--mesa-navy) 50%, var(--mesa-green));
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      margin-top: -6px;
+      border-radius: 0;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: linear-gradient(90deg, var(--mesa-red), var(--mesa-navy) 50%, var(--mesa-green));
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      background: var(--mesa-navy);
+      border: 2px solid var(--mesa-bg);
+      box-shadow: 0 0 0 1px var(--mesa-navy);
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage">
+      <div class="hud" aria-live="polite">
+        <div class="hud-pill" id="hud-speed">Ritmo: <strong>Medio</strong></div>
+        <div class="hud-pill" id="hud-quality">Producto: <strong>Estándar</strong></div>
+        <div class="hud-pill" id="hud-people">Personas: <strong>Trabajando</strong></div>
+      </div>
+
+      <svg class="factory" id="factory-svg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMid meet">
+        <!-- Factory Floor Lines -->
+        <line x1="36" y1="318" x2="764" y2="318" stroke="#574237" stroke-width="2" stroke-opacity="0.35" />
+        <line x1="36" y1="398" x2="764" y2="398" stroke="#574237" stroke-width="1.5" stroke-opacity="0.25" />
+
+        <!-- ============================================================
+             DRIVE WHEEL & TRANSMISSION (LEFT)
+             ============================================================ -->
+        <!-- Drive Belt connecting Wheel to Conveyor -->
+        <line x1="115" y1="176" x2="232" y2="238" stroke="#574237" stroke-width="3" stroke-dasharray="6 4" id="drive-belt-top" />
+        <line x1="115" y1="284" x2="232" y2="262" stroke="#574237" stroke-width="3" stroke-dasharray="6 4" id="drive-belt-bot" />
+
+        <!-- Wheel Pedestal Stand -->
+        <polygon points="86,318 115,230 144,318" fill="#FAF2E6" stroke="#131940" stroke-width="2" />
+        <rect x="74" y="312" width="82" height="8" fill="#131940" />
+
+        <!-- Rotating Drive Wheel -->
+        <g id="drive-wheel" transform="translate(115, 230)">
+          <circle cx="0" cy="0" r="56" fill="#FAF2E6" stroke="#131940" stroke-width="4" id="wheel-rim" />
+          <circle cx="0" cy="0" r="46" fill="none" stroke="#574237" stroke-width="1.5" stroke-dasharray="5 5" />
+          <line x1="-52" y1="0" x2="52" y2="0" stroke="#131940" stroke-width="3" id="spoke-1" />
+          <line x1="0" y1="-52" x2="0" y2="52" stroke="#131940" stroke-width="3" id="spoke-2" />
+          <line x1="-37" y1="-37" x2="37" y2="37" stroke="#131940" stroke-width="2.5" id="spoke-3" />
+          <line x1="-37" y1="37" x2="37" y2="-37" stroke="#131940" stroke-width="2.5" id="spoke-4" />
+          <circle cx="0" cy="0" r="12" fill="#131940" id="wheel-hub" />
+          <circle cx="0" cy="0" r="4" fill="#FAF2E6" />
+        </g>
+
+        <!-- ============================================================
+             STICK FIGURES (BEHIND CONVEYOR WHEN WORKING, SIDELINED WHEN REPLACED)
+             ============================================================ -->
+        <g id="workers-layer"></g>
+
+        <!-- ============================================================
+             FRIENDLY GREEN HELPER ROBOTS (DOCK BESIDE WORKERS IN GOOD MODE)
+             ============================================================ -->
+        <g id="green-robots-layer"></g>
+
+        <!-- ============================================================
+             CONVEYOR BELT ASSEMBLY
+             ============================================================ -->
+        <g id="conveyor-group">
+          <!-- Conveyor Legs -->
+          <rect x="242" y="264" width="10" height="54" fill="#574237" />
+          <rect x="462" y="264" width="10" height="54" fill="#574237" />
+          <rect x="682" y="264" width="10" height="54" fill="#574237" />
+
+          <!-- Output Collection Bin on Right -->
+          <path d="M 712 254 L 758 286 L 758 318 L 704 318 L 704 286 Z" fill="#FAF2E6" stroke="#131940" stroke-width="2" />
+          <line x1="704" y1="286" x2="758" y2="286" stroke="#131940" stroke-width="1.5" />
+
+          <!-- Belt Frame -->
+          <rect x="218" y="238" width="492" height="26" rx="13" fill="#FAF2E6" stroke="#131940" stroke-width="2.5" id="belt-frame" />
+          <!-- Moving Belt Treads -->
+          <line x1="232" y1="242" x2="696" y2="242" stroke="#131940" stroke-width="2" stroke-dasharray="8 8" id="belt-tread-top" />
+          <line x1="232" y1="260" x2="696" y2="260" stroke="#574237" stroke-width="1.5" stroke-dasharray="8 8" id="belt-tread-bot" />
+
+          <!-- Rollers inside Belt -->
+          <g id="rollers-layer"></g>
+        </g>
+
+        <!-- ============================================================
+             MOVING PACKAGES / WIDGETS ON THE BELT
+             ============================================================ -->
+        <g id="packages-layer"></g>
+
+        <!-- ============================================================
+             SCARY RED REPLACEMENT ROBOTS (TAKE OVER JOBS IN BAD MODE)
+             ============================================================ -->
+        <g id="red-robots-layer"></g>
+
+        <!-- ============================================================
+             DISPLACED CRYING WORKERS FOREGROUND LAYER (BAD MODE)
+             ============================================================ -->
+        <g id="crying-layer"></g>
+      </svg>
+    </div>
+
+    <div class="controls">
+      <button class="mode-btn is-bad" id="btn-bad" type="button">Sin ética</button>
+      <button class="mode-btn is-mid is-active" id="btn-mid" type="button">Ritmo base</button>
+
+      <div class="scrubber-wrap">
+        <div class="center-tick" aria-hidden="true"></div>
+        <input id="slider" type="range" min="0" max="1000" value="500" aria-label="Seleccionar escenario de trabajo" />
+      </div>
+
+      <button class="mode-btn is-good" id="btn-good" type="button">IA + Personas</button>
+    </div>
+  </div>
+
+  <script>
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    const slider = document.getElementById("slider");
+    const btnBad = document.getElementById("btn-bad");
+    const btnMid = document.getElementById("btn-mid");
+    const btnGood = document.getElementById("btn-good");
+
+    const hudSpeed = document.getElementById("hud-speed");
+    const hudQuality = document.getElementById("hud-quality");
+    const hudPeople = document.getElementById("hud-people");
+
+    const driveWheel = document.getElementById("drive-wheel");
+    const wheelRim = document.getElementById("wheel-rim");
+    const wheelHub = document.getElementById("wheel-hub");
+    const beltTreadTop = document.getElementById("belt-tread-top");
+    const beltTreadBot = document.getElementById("belt-tread-bot");
+
+    const workersLayer = document.getElementById("workers-layer");
+    const greenRobotsLayer = document.getElementById("green-robots-layer");
+    const redRobotsLayer = document.getElementById("red-robots-layer");
+    const packagesLayer = document.getElementById("packages-layer");
+    const rollersLayer = document.getElementById("rollers-layer");
+    const cryingLayer = document.getElementById("crying-layer");
+
+    const STATIONS = [305, 455, 605];
+
+    // Build Conveyor Rollers
+    const rollers = [];
+    for (let rx = 236; rx <= 692; rx += 38) {
+      const g = svgEl("g", { transform: `translate(${rx}, 251)` });
+      g.appendChild(svgEl("circle", { r: 7, fill: "#FAF2E6", stroke: "#131940", "stroke-width": 1.5 }));
+      g.appendChild(svgEl("line", { x1: -5, y1: 0, x2: 5, y2: 0, stroke: "#131940", "stroke-width": 1.5 }));
+      rollersLayer.appendChild(g);
+      rollers.push({ g, x: rx });
+    }
+
+    // Build 3 Stick Figures (at workstations when working)
+    const workers = STATIONS.map((sx, idx) => {
+      const g = svgEl("g", { transform: `translate(${sx}, 238)` });
+
+      // Head
+      const head = svgEl("circle", { cx: 0, cy: -84, r: 15, fill: "#FAF2E6", stroke: "#131940", "stroke-width": 2.5 });
+      // Eyes
+      const eyeL = svgEl("circle", { cx: -5, cy: -86, r: 1.8, fill: "#131940" });
+      const eyeR = svgEl("circle", { cx: 5, cy: -86, r: 1.8, fill: "#131940" });
+      // Mouth (changes from neutral line to happy smile)
+      const mouth = svgEl("path", { d: "M -5 -78 Q 0 -78 5 -78", fill: "none", stroke: "#131940", "stroke-width": 2, "stroke-linecap": "round" });
+
+      // Torso
+      const torso = svgEl("line", { x1: 0, y1: -69, x2: 0, y2: -22, stroke: "#131940", "stroke-width": 3, "stroke-linecap": "round" });
+
+      // Subtle ochre ethical pin on Worker 0 (Julio)
+      const badge = idx === 0
+        ? svgEl("circle", { cx: -6, cy: -52, r: 3.5, fill: "#AD7300", stroke: "#FAF2E6", "stroke-width": 1 })
+        : null;
+
+      // Legs (hidden behind belt frame visually, standing down to floor)
+      const legL = svgEl("line", { x1: 0, y1: -22, x2: -11, y2: 24, stroke: "#131940", "stroke-width": 3, "stroke-linecap": "round" });
+      const legR = svgEl("line", { x1: 0, y1: -22, x2: 11, y2: 24, stroke: "#131940", "stroke-width": 3, "stroke-linecap": "round" });
+
+      // Animated Working Arms reaching onto belt
+      const armL = svgEl("path", { d: "M 0 -58 L -14 -34 L -6 -10", fill: "none", stroke: "#131940", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      const armR = svgEl("path", { d: "M 0 -58 L 14 -34 L 8 -10", fill: "none", stroke: "#131940", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" });
+
+      g.append(legL, legR, torso, armL, armR, head, eyeL, eyeR, mouth);
+      if (badge) g.appendChild(badge);
+      workersLayer.appendChild(g);
+
+      return { g, head, mouth, armL, armR, baseX: sx };
+    });
+
+    // Build 3 Sidelined Crying Stick Figures (shown on lower floor when replaced by red robots)
+    const cryingWorkers = [265, 365, 465].map((cx, idx) => {
+      const g = svgEl("g", { transform: `translate(${cx}, 396)`, opacity: 0 });
+
+      // Seated / slumped stick figure on floor
+      const legL = svgEl("path", { d: "M 0 -22 L 16 -14 L 22 -2", fill: "none", stroke: "#131940", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      const legR = svgEl("path", { d: "M 0 -22 L 12 -10 L 16 -2", fill: "none", stroke: "#131940", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      // Slumped torso
+      const torso = svgEl("path", { d: "M 0 -22 Q -6 -44 4 -60", fill: "none", stroke: "#131940", "stroke-width": 2.8, "stroke-linecap": "round" });
+      // Drooping head
+      const head = svgEl("circle", { cx: 8, cy: -72, r: 13.5, fill: "#FAF2E6", stroke: "#131940", "stroke-width": 2.3 });
+      // Closed sad eyes & frown
+      const eyeL = svgEl("path", { d: "M 2 -74 L 6 -72", stroke: "#131940", "stroke-width": 1.8, "stroke-linecap": "round" });
+      const eyeR = svgEl("path", { d: "M 11 -72 L 15 -74", stroke: "#131940", "stroke-width": 1.8, "stroke-linecap": "round" });
+      const frown = svgEl("path", { d: "M 4 -64 Q 9 -69 14 -64", fill: "none", stroke: "#131940", "stroke-width": 1.8, "stroke-linecap": "round" });
+
+      // Arms slumped on knees
+      const arm = svgEl("path", { d: "M 2 -52 L 16 -38 L 16 -20", fill: "none", stroke: "#131940", "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" });
+
+      // Animated Teardrops
+      const tearL = svgEl("circle", { cx: 3, cy: -68, r: 2.3, fill: "#3A4F64" });
+      const tearR = svgEl("circle", { cx: 14, cy: -68, r: 2.3, fill: "#3A4F64" });
+
+      const badge = idx === 0
+        ? svgEl("circle", { cx: -2, cy: -42, r: 3.2, fill: "#AD7300", stroke: "#FAF2E6", "stroke-width": 1 })
+        : null;
+
+      g.append(legL, legR, torso, arm, head, eyeL, eyeR, frown, tearL, tearR);
+      if (badge) g.appendChild(badge);
+      cryingLayer.appendChild(g);
+
+      return { g, head, tearL, tearR, baseX: cx, phase: idx * 0.33 };
+    });
+
+    // Build 3 Cute Green Helper Robots (dock beside workers in Augmentation mode)
+    const greenRobots = STATIONS.map((sx) => {
+      const g = svgEl("g", { transform: `translate(${sx + 44}, 178)`, opacity: 0 });
+
+      // Helper precision beam onto conveyor
+      const beam = svgEl("polygon", {
+        points: "-8,26 8,26 18,58 -22,58",
+        fill: "#2B6960",
+        opacity: 0.16
+      });
+
+      // Antenna with gold ochre light
+      const stem = svgEl("line", { x1: 0, y1: -22, x2: 0, y2: -31, stroke: "#131940", "stroke-width": 2 });
+      const bulb = svgEl("circle", { cx: 0, cy: -33, r: 3.5, fill: "#AD7300", stroke: "#131940", "stroke-width": 1.2 });
+
+      // Friendly Rounded Green Body
+      const body = svgEl("rect", { x: -17, y: -22, width: 34, height: 30, rx: 7, fill: "#2B6960", stroke: "#131940", "stroke-width": 2 });
+      // Screen Visor
+      const screen = svgEl("rect", { x: -12, y: -16, width: 24, height: 14, rx: 3, fill: "#FAF2E6" });
+      // Happy ^ ^ Eyes
+      const eyeL = svgEl("path", { d: "M -8 -9 Q -5.5 -13 -3 -9", fill: "none", stroke: "#2B6960", "stroke-width": 2, "stroke-linecap": "round" });
+      const eyeR = svgEl("path", { d: "M 3 -9 Q 5.5 -13 8 -9", fill: "none", stroke: "#2B6960", "stroke-width": 2, "stroke-linecap": "round" });
+
+      // Base Thruster / Pedestal
+      const base = svgEl("rect", { x: -10, y: 8, width: 20, height: 7, rx: 2, fill: "#3C8A7E", stroke: "#131940", "stroke-width": 1.5 });
+      // Helper Arm extending toward worker's hands
+      const arm = svgEl("path", { d: "M -17 -4 L -28 6 L -24 18", fill: "none", stroke: "#131940", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" });
+
+      g.append(beam, stem, bulb, base, body, screen, eyeL, eyeR, arm);
+      greenRobotsLayer.appendChild(g);
+
+      return { g, beam, baseX: sx + 44 };
+    });
+
+    // Build 3 Scary Red Replacement Robots (slam onto conveyor stations in Bad mode)
+    const redRobots = STATIONS.map((sx) => {
+      const g = svgEl("g", { transform: `translate(${sx}, 238)`, opacity: 0 });
+
+      // Heavy Industrial Pedestal bolted to line
+      const base = svgEl("polygon", { points: "-24,0 -18,-36 18,-36 24,0", fill: "#131940" });
+      // Broad Sharp-Angled Red Torso
+      const torso = svgEl("polygon", {
+        points: "-32,-88 32,-88 24,-36 -24,-36",
+        fill: "#D13E37",
+        stroke: "#131940",
+        "stroke-width": 2.5
+      });
+      // Dark Armor Chest Plate
+      const chest = svgEl("polygon", {
+        points: "-18,-76 18,-76 12,-46 -12,-46",
+        fill: "#8C1D18"
+      });
+
+      // Menacing Angular Head
+      const head = svgEl("polygon", {
+        points: "-22,-116 22,-116 18,-90 -18,-90",
+        fill: "#D13E37",
+        stroke: "#131940",
+        "stroke-width": 2.5
+      });
+      // Dark Visor
+      const visor = svgEl("rect", { x: -16, y: -110, width: 32, height: 10, fill: "#131940" });
+      // Angry Slanted Glowing Eyes
+      const eyeL = svgEl("polygon", { points: "-13,-108 -3,-104 -13,-102", fill: "#FAF2E6" });
+      const eyeR = svgEl("polygon", { points: "13,-108 3,-104 13,-102", fill: "#FAF2E6" });
+      // Jagged Grill Mouth
+      const grill = svgEl("path", {
+        d: "M -11 -95 L -7 -92 L -3 -95 L 1 -92 L 5 -95 L 9 -92 L 12 -95",
+        fill: "none",
+        stroke: "#131940",
+        "stroke-width": 1.8
+      });
+
+      // Heavy Mechanical Piston Arms Slamming Down
+      const armL = svgEl("path", { d: "M -30 -80 L -42 -45 L -22 -14", fill: "none", stroke: "#131940", "stroke-width": 4.5, "stroke-linecap": "square" });
+      const armR = svgEl("path", { d: "M 30 -80 L 42 -45 L 22 -14", fill: "none", stroke: "#131940", "stroke-width": 4.5, "stroke-linecap": "square" });
+      const clawL = svgEl("rect", { x: -29, y: -18, width: 14, height: 10, fill: "#D13E37", stroke: "#131940", "stroke-width": 1.8 });
+      const clawR = svgEl("rect", { x: 15, y: -18, width: 14, height: 10, fill: "#D13E37", stroke: "#131940", "stroke-width": 1.8 });
+
+      g.append(armL, armR, clawL, clawR, base, torso, chest, head, visor, eyeL, eyeR, grill);
+      redRobotsLayer.appendChild(g);
+
+      return { g, armL, armR, clawL, clawR, baseX: sx };
+    });
+
+    // Dynamic Packages traveling along the conveyor belt
+    const packages = [];
+    let spawnTimer = 0;
+
+    function createPackage(xPos, modeSnapshot) {
+      const g = svgEl("g");
+      const box = svgEl("rect", { x: -16, y: -24, width: 32, height: 24, fill: "#FAF2E6", stroke: "#131940", "stroke-width": 2 });
+      const tape = svgEl("line", { x1: -16, y1: -12, x2: 16, y2: -12, stroke: "#574237", "stroke-width": 1.5 });
+      // Crack overlay for rushed/unethical mode
+      const crack = svgEl("path", {
+        d: "M -8 -24 L -2 -14 L -9 -7 L -2 0 M 6 -24 L 2 -11 L 9 -3",
+        fill: "none",
+        stroke: "#D13E37",
+        "stroke-width": 1.8,
+        opacity: 0
+      });
+      // Gold star/seal for augmented high-quality mode
+      const seal = svgEl("polygon", {
+        points: "0,-20 2.5,-14.5 8.5,-14 4,-10 5.2,-4 0,-7.2 -5.2,-4 -4,-10 -8.5,-14 -2.5,-14.5",
+        fill: "#AD7300",
+        opacity: 0
+      });
+
+      g.append(box, tape, crack, seal);
+      packagesLayer.appendChild(g);
+
+      packages.push({
+        g,
+        box,
+        tape,
+        crack,
+        seal,
+        x: xPos,
+        y: 238,
+        vy: 0,
+        falling: false,
+        rot: 0,
+        quality: modeSnapshot // "bad" | "mid" | "good"
+      });
+    }
+
+    // Seed initial packages on the belt
+    [265, 395, 525, 645].forEach((px) => createPackage(px, "mid"));
+
+    // State & Controls
+    let targetVal = 0.5;
+    let currentVal = 0.5;
+    let wheelAngle = 0;
+    let treadOffset = 0;
+    let clock = 0;
+
+    function setTarget(v) {
+      targetVal = Math.max(0, Math.min(1, v));
+      slider.value = Math.round(targetVal * 1000);
+      btnBad.classList.toggle("is-active", targetVal < 0.25);
+      btnMid.classList.toggle("is-active", targetVal >= 0.25 && targetVal <= 0.75);
+      btnGood.classList.toggle("is-active", targetVal > 0.75);
+
+      if (targetVal < 0.25) {
+        hudSpeed.className = "hud-pill is-bad";
+        hudQuality.className = "hud-pill is-bad";
+        hudPeople.className = "hud-pill is-bad";
+        hudSpeed.innerHTML = "Ritmo: <strong>Extremo</strong>";
+        hudQuality.innerHTML = "Producto: <strong>Dañado</strong>";
+        hudPeople.innerHTML = "Personas: <strong>Sin trabajo</strong>";
+      } else if (targetVal > 0.75) {
+        hudSpeed.className = "hud-pill is-good";
+        hudQuality.className = "hud-pill is-good";
+        hudPeople.className = "hud-pill is-good";
+        hudSpeed.innerHTML = "Ritmo: <strong>Fluido</strong>";
+        hudQuality.innerHTML = "Producto: <strong>Superior</strong>";
+        hudPeople.innerHTML = "Personas: <strong>Apoyadas</strong>";
+      } else {
+        hudSpeed.className = "hud-pill";
+        hudQuality.className = "hud-pill";
+        hudPeople.className = "hud-pill";
+        hudSpeed.innerHTML = "Ritmo: <strong>Medio</strong>";
+        hudQuality.innerHTML = "Producto: <strong>Estándar</strong>";
+        hudPeople.innerHTML = "Personas: <strong>Activas</strong>";
+      }
+    }
+
+    btnBad.addEventListener("click", () => setTarget(0));
+    btnMid.addEventListener("click", () => setTarget(0.5));
+    btnGood.addEventListener("click", () => setTarget(1));
+    slider.addEventListener("input", () => setTarget(parseFloat(slider.value) / 1000));
+
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      clock += dt;
+
+      // Smoothly ease currentVal toward targetVal
+      currentVal += (targetVal - currentVal) * Math.min(1, dt * 7.5);
+
+      const badT = Math.max(0, (0.5 - currentVal) * 2);  // 0..1 (Left: Sin ética)
+      const goodT = Math.max(0, (currentVal - 0.5) * 2); // 0..1 (Right: IA + Personas)
+
+      // Determine speed & active mode label
+      // Mid = 85 px/s, Good = 135 px/s, Bad = 265 px/s
+      const beltSpeed = 85 + goodT * 50 + badT * 180;
+      const wheelSpeed = 85 + goodT * 55 + badT * 290;
+
+      wheelAngle = (wheelAngle + wheelSpeed * dt) % 360;
+      treadOffset = (treadOffset - beltSpeed * dt) % 16;
+
+      // Wheel styling
+      driveWheel.setAttribute("transform", `translate(115, 230) rotate(${wheelAngle.toFixed(1)})`);
+      if (badT > 0.35) {
+        wheelRim.setAttribute("stroke", "#D13E37");
+        wheelHub.setAttribute("fill", "#D13E37");
+      } else if (goodT > 0.35) {
+        wheelRim.setAttribute("stroke", "#2B6960");
+        wheelHub.setAttribute("fill", "#2B6960");
+      } else {
+        wheelRim.setAttribute("stroke", "#131940");
+        wheelHub.setAttribute("fill", "#131940");
+      }
+
+      // Conveyor treads & rollers
+      beltTreadTop.setAttribute("stroke-dashoffset", treadOffset.toFixed(1));
+      beltTreadBot.setAttribute("stroke-dashoffset", (-treadOffset).toFixed(1));
+      rollers.forEach((r) => {
+        r.g.setAttribute("transform", `translate(${r.x}, 251) rotate(${(wheelAngle * 1.4).toFixed(1)})`);
+      });
+
+      // 1. WORKING STICK FIGURES (Fade/slide out when replaced in Bad mode; smile in Good mode)
+      workers.forEach((w, idx) => {
+        const pushOutY = badT * 36;
+        const pushOutX = badT * (-18 - idx * 8);
+        w.g.setAttribute("transform", `translate(${(w.baseX + pushOutX).toFixed(1)}, ${(238 + pushOutY).toFixed(1)})`);
+        w.g.style.opacity = Math.max(0, 1 - badT * 1.55).toFixed(2);
+
+        // Mouth expression: neutral at 0.5 -> wide happy smile at 1.0
+        const smileDepth = goodT * 7;
+        w.mouth.setAttribute("d", `M -5 -78 Q 0 ${(-78 + smileDepth).toFixed(1)} 5 -78`);
+
+        // Gentle working arm motion
+        const armSwing = Math.sin(clock * (4 + goodT * 2.5) + idx * 1.4) * 5;
+        w.armL.setAttribute("d", `M 0 -58 L -14 -34 L ${(-6 + armSwing).toFixed(1)} -10`);
+        w.armR.setAttribute("d", `M 0 -58 L 14 -34 L ${(8 - armSwing).toFixed(1)} -10`);
+      });
+
+      // 2. SIDELINED CRYING STICK FIGURES (Appear in Bad mode with animated falling tears)
+      cryingWorkers.forEach((cw, idx) => {
+        const slideIn = (1 - badT) * 24;
+        cw.g.setAttribute("transform", `translate(${(cw.baseX - slideIn).toFixed(1)}, 396)`);
+        cw.g.style.opacity = Math.max(0, (badT - 0.25) / 0.75).toFixed(2);
+
+        // Gentle sobbing head bob
+        const sob = Math.sin(clock * 6.5 + idx) * 1.5;
+        cw.head.setAttribute("cy", (-72 + sob).toFixed(1));
+
+        // Animated falling teardrops
+        const tProg1 = (clock * 1.3 + cw.phase) % 1;
+        const tProg2 = (clock * 1.3 + cw.phase + 0.5) % 1;
+        cw.tearL.setAttribute("cy", (-68 + tProg1 * 24).toFixed(1));
+        cw.tearL.setAttribute("opacity", (1 - tProg1).toFixed(2));
+        cw.tearR.setAttribute("cy", (-68 + tProg2 * 24).toFixed(1));
+        cw.tearR.setAttribute("opacity", (1 - tProg2).toFixed(2));
+      });
+
+      // 3. GREEN HELPER ROBOTS (Dock smoothly beside workers in Good mode)
+      greenRobots.forEach((gr, idx) => {
+        const hover = Math.sin(clock * 3.6 + idx * 1.2) * 3.5;
+        const enterX = (1 - goodT) * 28;
+        gr.g.setAttribute("transform", `translate(${(gr.baseX + enterX).toFixed(1)}, ${(178 + hover).toFixed(1)})`);
+        gr.g.style.opacity = Math.max(0, (goodT - 0.15) / 0.85).toFixed(2);
+        gr.beam.setAttribute("opacity", (goodT * (0.14 + Math.sin(clock * 6 + idx) * 0.05)).toFixed(2));
+      });
+
+      // 4. SCARY RED REPLACEMENT ROBOTS (Slam down onto stations in Bad mode)
+      redRobots.forEach((rr, idx) => {
+        const dropY = (1 - badT) * -75;
+        rr.g.setAttribute("transform", `translate(${rr.baseX}, ${(238 + dropY).toFixed(1)})`);
+        rr.g.style.opacity = Math.max(0, (badT - 0.1) / 0.9).toFixed(2);
+
+        // Aggressive rapid piston slamming
+        const slam = Math.abs(Math.sin(clock * 11 + idx * 1.1)) * 10;
+        rr.armL.setAttribute("d", `M -30 -80 L -42 -45 L -22 ${(-22 + slam).toFixed(1)}`);
+        rr.armR.setAttribute("d", `M 30 -80 L 42 -45 L 22 ${(-22 + slam).toFixed(1)}`);
+        rr.clawL.setAttribute("y", (-26 + slam).toFixed(1));
+        rr.clawR.setAttribute("y", (-26 + slam).toFixed(1));
+      });
+
+      // 5. SPAWN & MOVE PACKAGES ALONG CONVEYOR
+      const spawnInterval = 135 / beltSpeed; // Maintain even spacing
+      spawnTimer += dt;
+      if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        const modeTag = currentVal < 0.25 ? "bad" : (currentVal > 0.75 ? "good" : "mid");
+        createPackage(228, modeTag);
+      }
+
+      for (let i = packages.length - 1; i >= 0; i--) {
+        const p = packages[i];
+
+        if (!p.falling) {
+          p.x += beltSpeed * dt;
+
+          // Upgrade or damage package as it passes the first station (x >= 310)
+          if (p.x >= 310) {
+            if (currentVal < 0.25) p.quality = "bad";
+            else if (currentVal > 0.75) p.quality = "good";
+          }
+
+          if (p.x >= 706) {
+            p.falling = true;
+            p.vy = 40;
+          }
+        } else {
+          p.x += 34 * dt;
+          p.vy += 460 * dt;
+          p.y += p.vy * dt;
+          p.rot += (p.quality === "bad" ? 190 : 75) * dt;
+        }
+
+        // Visual style based on quality
+        if (p.quality === "bad") {
+          p.box.setAttribute("stroke", "#D13E37");
+          p.box.setAttribute("fill", "#F9EAE6");
+          p.tape.setAttribute("stroke", "#D13E37");
+          p.crack.setAttribute("opacity", "1");
+          p.seal.setAttribute("opacity", "0");
+          const tilt = p.falling ? p.rot : -5;
+          p.g.setAttribute("transform", `translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
+        } else if (p.quality === "good") {
+          p.box.setAttribute("stroke", "#2B6960");
+          p.box.setAttribute("fill", "#FAF2E6");
+          p.tape.setAttribute("stroke", "#AD7300");
+          p.crack.setAttribute("opacity", "0");
+          p.seal.setAttribute("opacity", "1");
+          p.g.setAttribute("transform", `translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${p.rot.toFixed(1)})`);
+        } else {
+          p.box.setAttribute("stroke", "#131940");
+          p.box.setAttribute("fill", "#FAF2E6");
+          p.tape.setAttribute("stroke", "#574237");
+          p.crack.setAttribute("opacity", "0");
+          p.seal.setAttribute("opacity", "0");
+          p.g.setAttribute("transform", `translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${p.rot.toFixed(1)})`);
+        }
+
+        if (p.y > 312) {
+          p.g.remove();
+          packages.splice(i, 1);
+        }
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    setTarget(0.5);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
